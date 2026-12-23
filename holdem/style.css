@@ -1,14 +1,14 @@
-#home h1 { font-size: clamp(46px, 4.9vw, 70px); }
-#pot { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); font: 400 22px/1 'Black Han Sans', sans-serif; color: #ffe2a0; text-shadow: 0 2px 10px #000; pointer-events: none; }
-#hand { position: fixed; left: 50%; bottom: 172px; transform: translateX(-50%); padding: 3px 14px; border-radius: 20px; background: #ffd95a; color: #2a1800; font-weight: 700; font-size: 15px; pointer-events: none; } #hand:empty { display: none; }
-#call2 { position: fixed; left: 50%; bottom: 84px; transform: translate(-50%, 0) scale(.6); font: 400 clamp(44px, 8vw, 96px)/1 'Black Han Sans', sans-serif; color: #ffd95a; text-shadow: 0 5px 26px #000c, 0 0 3px #000; opacity: 0; transition: .2s; pointer-events: none; white-space: nowrap; } #call2.on { opacity: 1; transform: translate(-50%, 0); }
-#peek { position: fixed; left: 50%; bottom: 208px; transform: translateX(-50%); touch-action: none; user-select: none; -webkit-user-select: none; }
+#home h1 { font-size: clamp(46px, 4.9vw, 64px); }
+#pot { position: fixed; left: 0; top: 0; font: 400 21px/1 'Black Han Sans', sans-serif; color: #ffe2a0; text-shadow: 0 2px 6px #000, 0 0 3px #000; pointer-events: none; }
+#hand { position: fixed; right: clamp(12px, 3vw, 48px); bottom: 84px; padding: 4px 14px; border-radius: 20px; background: #ffd95a; color: #2a1800; font-weight: 700; font-size: 15px; pointer-events: none; } #hand:empty { display: none; }
+#call2 { position: fixed; left: 50%; bottom: 74px; transform: translate(-50%, 0) scale(.6); font: 400 clamp(40px, 6vw, 72px)/1 'Black Han Sans', sans-serif; color: #ffd95a; text-shadow: 0 5px 26px #000c, 0 0 3px #000; opacity: 0; transition: .2s; pointer-events: none; white-space: nowrap; } #call2.on { opacity: 1; transform: translate(-50%, 0); }
+#peek { position: fixed; right: clamp(12px, 3vw, 48px); bottom: 130px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#toast { top: 58px; z-index: 3; }
 #panel { position: fixed; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100vw - 16px)); padding: 8px; border-radius: 14px; background: var(--glass); display: grid; gap: 7px; }
 #more { display: flex; gap: 10px; align-items: center; } #bet { flex: 1; min-width: 0; height: 30px; accent-color: #ffd95a; } #sizes { display: flex; gap: 5px; } #sizes button { min-height: 32px; padding: 0 11px; font-size: 13px; }
 .btns { display: grid; grid-template-columns: 1fr 1.4fr 1.6fr; gap: 7px; } .btns button { min-height: 44px; font-weight: 700; padding: 0 6px; }
-@media (min-width: 760px) { #peek { left: auto; right: clamp(12px, 3vw, 48px); bottom: 45%; transform: none; } }
-@media (max-width: 759px) { #call2 { bottom: 130px; } #home h1 { font-size: 46px; } #pot { top: calc(env(safe-area-inset-top) + 142px); } #hand { bottom: calc(172px + env(safe-area-inset-bottom)); } #panel { bottom: calc(70px + env(safe-area-inset-bottom)); } #peek { bottom: calc(206px + env(safe-area-inset-bottom)); } #toast { top: calc(env(safe-area-inset-top) + 170px); } }
-@media (max-height: 480px) and (min-width: 760px) { #panel { bottom: 44px; grid-template-columns: 1fr 1fr; width: 96vw; padding: 4px 8px; } #hand { bottom: 104px; } #pot { top: 46px; } }
+@media (max-width: 759px) { #home h1 { font-size: 40px; } #pot { font-size: 17px; } #call2 { bottom: 110px; } #hand { right: 10px; bottom: calc(176px + env(safe-area-inset-bottom)); font-size: 13px; padding: 3px 11px; } #panel { bottom: calc(66px + env(safe-area-inset-bottom)); } #peek { right: auto; left: 10px; bottom: calc(174px + env(safe-area-inset-bottom)); min-height: 40px; font-size: 13px; padding: 0 10px; } #toast { top: 46px; } }
+@media (max-height: 480px) and (min-width: 760px) { #panel { bottom: 44px; grid-template-columns: 1fr 1fr; width: 96vw; padding: 4px 8px; } #hand { bottom: 104px; } #peek { bottom: 104px; } }
 #guide { margin: auto; width: min(560px, calc(100vw - 20px)); max-height: min(760px, calc(100dvh - 20px)); padding: 0 16px 16px; box-sizing: border-box; border: 0; border-radius: 16px; background: #101a30; color: #f2f8ff; overflow: auto; overscroll-behavior: contain; word-break: keep-all; font-size: 15px; line-height: 1.55; }
 #guide::backdrop { background: #000a; }
 #guide header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 8px; margin: 0 -16px; padding: 12px 16px; background: #101a30; }

@@ -53,9 +53,9 @@ export class Net {
   }
 }
 
-// 탭이 뒤로 가도 느려지지 않는 1초 틱
-export function ticker(fn) {
-  const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)']))
+// 탭이 뒤로 가도 느려지지 않는 틱
+export function ticker(fn, ms = 1000) {
+  const url = URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${ms})`]))
   const w = new Worker(url)
   w.onmessage = fn
 }
