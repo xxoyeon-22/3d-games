@@ -5,8 +5,8 @@ const SETTLE_MS = 700 // 장면이 끝난 뒤 차례가 넘어가기까지
 export const cleanName = (s) => String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 10) || '손님'
 
 export class Room {
-  constructor({ id, name, host, rule, expect = null, send, onChange, onLive = () => {}, game, turnMs = 45000, isOnline = () => true, now = Date.now, random = Math.random, saved }) {
-    Object.assign(this, { id, name, host, rule, expect, send, onChange, onLive, game, turnMs, isOnline, now, random })
+  constructor({ id, name, host, rule, expect = null, send, onChange, onLive = () => {}, extra = () => null, onExtra = () => {}, game, turnMs = 45000, isOnline = () => true, now = Date.now, random = Math.random, saved }) {
+    Object.assign(this, { id, name, host, rule, expect, send, onChange, onLive, extra, onExtra, game, turnMs, isOnline, now, random })
     this.heard = now() // 상대 소식을 마지막으로 실제로 들은 때
     this.absent = 0
     this.peer = null // { id, name }
@@ -47,7 +47,7 @@ export class Room {
   broadcast() {
     this.lastSent = this.now()
     const { id, name, host, rule, g, black, moves, end, again, nonce, seed } = this
-    this.send({ t: 'st', nonce, seed, from: id, name, host, rule, g, black, moves, end, again, guest: host ? this.peer?.id ?? null : null })
+    this.send({ t: 'st', x: this.extra() ?? undefined, nonce, seed, from: id, name, host, rule, g, black, moves, end, again, guest: host ? this.peer?.id ?? null : null })
   }
   changed() { this.broadcast(); this.onChange() }
 
@@ -144,6 +144,8 @@ export class Room {
       reply = changed = true
     }
     if (m.g === this.g && this.g) {
+      // 카드 더미처럼 수순에 넣기엔 큰 것. 수순보다 먼저 받아 둔다
+      if (typeof m.x === 'string' && m.x.length < 4000) this.onExtra(m.x)
       if (this.playing && this.mergeMoves(m.moves)) changed = true
       if (!this.end && m.end && this.acceptEnd(m)) changed = true
       const pa = !!m.again && !!this.result

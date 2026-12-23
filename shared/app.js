@@ -84,6 +84,18 @@ export function run(G) {
 
   let me = rand(12), room = null, roomTopic = null, roomKind = null, solo = null, demo = null
   let disp = { id: '', moves: [] } // 화면에 다 보여 준 데까지
+  // 숨긴 패가 있는 게임: 색마다 비밀을 쥔 딜러. 온라인에서는 내 것만 있다
+  let hands = {}, handsId = null, peerDeck = null
+  const dealers = (g) => {
+    if (!G.Dealer) return {}
+    const id = `${g.id}|${g.seed}`
+    if (handsId !== id) {
+      handsId = id
+      if (room?.g) { const kept = session.get('hand'); hands = { [room.myColor]: new G.Dealer(kept?.id === g.seed ? kept : undefined, (h) => session.set('hand', h)) } } else hands = { 1: new G.Dealer(), 2: new G.Dealer() }
+    }
+    return hands
+  }
+  const hole = (st, c) => { const g = game(); return g ? dealers(g)[c]?.hole(st, c) ?? null : null }
   let act = null // 지금 보여 주는 장면 { t, dur, update, n }
   let dismissed = null, overKey = null, overT, turnKey = null, cpuT, matchedAt = 0
   const screen = () => document.body.dataset.screen
@@ -91,7 +103,7 @@ export function run(G) {
   // ---------- 장면 ----------
   const stage = new Stage($('stage'))
   const api = { stage, $, sfx, toast, narrow: () => innerWidth < 760, play: (m) => commit(m), live: (d) => room?.live(d), refresh: () => { if (screen() === 'game') { plates(); status() } },
-    who: (c) => (room ? (c === room.myColor ? '내' : '상대') : solo?.cpu ? (c === 1 ? '내' : '컴퓨터') : NAME[c]), get busy() { return !!act }, get mine() { return room ? room.myColor : solo?.cpu ? 1 : 0 } }
+    who: (c) => (room ? (c === room.myColor ? '내' : '상대') : solo?.cpu ? (c === 1 ? '내' : '컴퓨터') : NAME[c]), hole, get demo() { return !room?.g && !solo }, get hotseat() { return !!solo && !solo.cpu }, get busy() { return !!act }, get mine() { return room ? room.myColor : solo?.cpu ? 1 : 0 } }
   const view = new G.View(api)
   const themeOf = (k) => (Object.hasOwn(G.themes, k ?? '') ? k : Object.keys(G.themes)[0])
   const setTheme = (k) => { stage.setTheme(G.themes[k], (T) => view.build(T)); act = null; turnKey = null; const g = game(); view.place(g ? at(g, disp.moves) : replay([], rule(), 'demo'), true) }
@@ -124,16 +136,29 @@ export function run(G) {
     if (act) { act = null; disp = { id: '', moves: [] } }
     const n = disp.moves.length, same = disp.id === g.id && n <= g.moves.length && disp.moves.every((m, i) => m === g.moves[i])
     if (!same || g.moves.length - n > 6) { disp = { id: g.id, moves: g.moves }; turnKey = null; view.place(at(g), true) } else if (n < g.moves.length) {
-      const moves = g.moves.slice(0, n + 1), next = at(g, moves)
+      const moves = g.moves.slice(0, n + 1), next = at(g, moves), prev = at(g, disp.moves)
+      if (G.Dealer && room && prev.turn !== room.myColor && !dealers(g)[room.myColor].honest(prev, g.moves[n], room.myColor)) { quit(); return toast('상대 카드가 섞은 것과 달라서 경기를 끝냈어요') }
       turnKey = null; clearTimeout(cpuT); view.turn(at(g, disp.moves), 'busy')
       act = { ...view.play(at(g, disp.moves), moves[n], next, n), id: g.id, moves, t: 0 }
+      return refresh()
+    }
+    if (G.Dealer && !g.result && at(g).phase !== 'bet') {
+      // 섞고 나누고 뒤집는 일은 사람 대신 딜러가 한다
+      const st = at(g), c = st.turn, d = dealers(g)[c]
+      if (turnKey !== 'auto' + g.moves.length) { turnKey = 'auto' + g.moves.length; clearTimeout(cpuT); view.turn(st, 'deal') }
+      if (d && (!room || c === room.myColor)) {
+        if (st.phase === 'Q') d.take(st, c, room ? peerDeck : dealers(g)[3 - c].deck)
+        const m = d.auto(st, c)
+        if (m && room) return void room.play(m)
+        if (m) { const q = solo ?? demo; q.moves = [...q.moves, m]; return pump() }
+      }
       return refresh()
     }
     const mode = g.result ? 'end' : g.can ? 'me' : 'peer', key = `${g.id}|${g.moves.length}|${mode}`
     if (key !== turnKey) {
       turnKey = key; clearTimeout(cpuT); view.turn(at(g), mode)
       const s = solo ?? (room?.g ? null : demo)
-      if (s && mode === 'peer') cpuT = setTimeout(() => { if ((solo ?? demo) === s && !document.hidden) { s.moves = [...s.moves, ai(s.moves, s.rule, s.seed)]; pump() } else turnKey = null }, demo && !solo ? 1100 : G.think ?? 900)
+      if (s && mode === 'peer') cpuT = setTimeout(() => { if ((solo ?? demo) === s && !document.hidden) { const st = at(game()); s.moves = [...s.moves, G.Dealer ? ai(s.moves, s.rule, s.seed, hole(st, st.turn)) : ai(s.moves, s.rule, s.seed)]; pump() } else turnKey = null }, demo && !solo ? 1100 : G.think ?? 900)
       if (!solo && !room?.g && mode === 'end') cpuT = setTimeout(newDemo, 4000)
     }
     refresh()
@@ -178,7 +203,7 @@ export function run(G) {
     const g = game()
     if (!g) return
     let t = ''
-    if (!g.result && !act) { const st = at(g); t = g.can ? (room || solo?.cpu ? '' : NAME[st.turn] + ': ') + view.status(st) : `${room ? '상대' : '컴퓨터'} 차례예요` }
+    if (!g.result && !act) { const st = at(g); t = g.can && !(G.Dealer && st.phase !== 'bet') ? (room || solo?.cpu ? '' : NAME[st.turn] + ': ') + view.status(st) : `${G.Dealer && at(g).phase !== 'bet' ? '카드를 나누는 중' : `${room ? '상대' : '컴퓨터'} 차례예요`}` }
     $('status').textContent = t
   }
   function over(g) {
@@ -223,7 +248,7 @@ export function run(G) {
   function enter({ code, host, rule, expect = null, kind, saved }) {
     roomKind = kind; const topic = roomTopic = `${K}/room/${code}`
     net.sub(topic, (m) => room?.receive(m))
-    room = new Room({ id: me, name: nick(), host, rule, expect, saved, game: G.rules, turnMs, isOnline: () => online, send: (m) => net.pub(topic, m), onChange: onRoom, onLive: (d) => { if (!act) view.live?.(d) } })
+    room = new Room({ id: me, name: nick(), host, rule, expect, saved, game: G.rules, turnMs, isOnline: () => online, send: (m) => net.pub(topic, m), onChange: onRoom, onLive: (d) => { if (!act) view.live?.(d) }, ...(G.Dealer ? { extra: () => hands[room?.myColor]?.deck ?? null, onExtra: (x) => { if (x !== peerDeck) { peerDeck = x; setTimeout(pump) } } } : {}) })
     onRoom()
   }
   function onRoom() {
@@ -233,7 +258,7 @@ export function run(G) {
     if (room.g) pump()
     else if (room.gone) { quit(); toast('상대가 나갔어요') }
   }
-  function dropRoom() { if (!room) return; room.leave(); net.unsub(roomTopic); room = null; session.set('room', null) }
+  function dropRoom() { if (!room) return; room.leave(); net.unsub(roomTopic); room = null; peerDeck = null; hands = {}; handsId = null; session.set('room', null); session.set('hand', null) }
   function quit() {
     lobby.stop(); dropRoom(); solo = null; act = null; turnKey = null; overKey = dismissed = null; matchedAt = 0
     clearTimeout(cpuT); clearTimeout(overT); $('over').hidden = true
@@ -276,7 +301,7 @@ export function run(G) {
     if (document.hidden && act) advance(1)
     lobby.tick(); room?.tick()
     if (room?.g) refresh()
-    if (!act && !document.hidden && turnKey === null && game()) pump()
+    if (!act && !document.hidden && (turnKey === null || String(turnKey).startsWith('auto')) && game()) pump()
     if (room && !room.g && roomKind === 'quick' && Date.now() - matchedAt > 12000) { const r = room.rule; dropRoom(); seek(r) }
     if (screen() === 'wait' && !online && performance.now() > 12000) $('waitText').textContent = '서버에 연결하는 중이에요. 인터넷 연결을 확인해 주세요.'
   })

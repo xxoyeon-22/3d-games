@@ -32,7 +32,7 @@ export class Stage {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap
     el.append(r.domElement)
     this.scene = new THREE.Scene(); this.scene.environmentIntensity = 0.7
-    this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 260); this.camera.layers.enable(1) // 1번 층은 바닥에 비치지 않는다
+    this.camera = new THREE.PerspectiveCamera(32, 1, 0.5, 260); this.camera.layers.enable(1) // 1번 층은 바닥에 비치지 않는다
     this.pos = V(0, 9, 11); this.look = V(0, 0, 0); this.want = { p: V(0, 9, 11), t: V(0, 0, 0) }; this.speed = 3.2; this.shakeAmt = 0
     const key = this.key = new THREE.DirectionalLight(0xffffff, 3)
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4
@@ -125,7 +125,7 @@ export class Stage {
     const g = geo.clone(), px = Math.min(1024, Math.round((this.w || 800) * 0.8)), m = new Reflector(g, { textureWidth: px, textureHeight: Math.round(px * (this.h || 600) / (this.w || 800)), clipBias: 0.001, color: tint, multisample: 2 })
     m.rotation.x = -Math.PI / 2; m.position.y = y
     const c = new THREE.Mesh(geo, cover); c.rotation.x = -Math.PI / 2; c.position.y = y + 0.004; c.receiveShadow = true
-    cover.transparent = true; cover.envMapIntensity = 0.3
+    cover.transparent = true; cover.envMap = this.envMap.texture; cover.envMapIntensity = 0.1
     this.deco.add(m, c)
     return [m, c]
   }

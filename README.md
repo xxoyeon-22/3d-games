@@ -7,10 +7,11 @@
 - [요트 다이스](https://xxoyeon-22.github.io/3d-games/yacht/) ([설명](yacht/README.md))
 - [미니 골프](https://xxoyeon-22.github.io/3d-games/golf/) ([설명](golf/README.md))
 - [탱크 포격전](https://xxoyeon-22.github.io/3d-games/tank/) ([설명](tank/README.md))
+- [텍사스 홀덤](https://xxoyeon-22.github.io/3d-games/holdem/) ([설명](holdem/README.md))
 
 온라인, 친구 초대, 컴퓨터 상대, 한 화면에서 둘이 할 수 있고 경기장 디자인을 고를 수 있습니다.
 서버 없이 공개 MQTT 중계 서버로 둔 수만 주고받고, 양쪽이 같은 규칙(`rules.js`)을 돌려 결과를 맞춥니다.
-닉네임과 경기 내용은 비공개가 아닙니다. 주사위와 윷의 씨앗은 두 사람이 낸 값을 합쳐 만듭니다.
+닉네임과 경기 내용은 비공개가 아닙니다. 홀덤의 손패만 암호로 잠겨 오갑니다. 주사위와 윷의 씨앗은 두 사람이 낸 값을 합쳐 만듭니다.
 
 ## 개발
 
