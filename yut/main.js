@@ -1,8 +1,9 @@
 import * as rules from './rules.js'
-import { run } from '../shared/app.js'
+import { Table } from './table.js'
+import { runCrowd } from '../shared/crowd.js'
 import { THREE, RoundedBoxGeometry, V, rng, canvas, clamp, ease, easeOut, lerp } from '../shared/stage.js'
 import './style.css'
-const { options, HOME, DONE, YUT, walk } = rules
+const { options, HOME, DONE, YUT, RULES, MAX, ranks, teamOf } = rules
 const COLORS = { 1: 0xe8323c, 2: 0x2b7bff }
 const themes = {
   hanok: { name: '한옥의 밤', swatch: 'radial-gradient(circle at 50% 60%,#ffcf6a 8%,#0000 9%),repeating-linear-gradient(45deg,#ffcf6a22 0 2px,#0000 2px 9px),linear-gradient(#2a0d10,#7a1d18)', ui: '#170709', sky: [0x0b0510, 0x3a1216, 0x120406], fog: [24, 60], stars: true, glint: 0xffe3a0, key: 2.8, keyColor: 0xffe6c0, lantern: true,
@@ -114,8 +115,9 @@ class View {
   resize() { this.camera() }
   camera(jump) { const s = this.api.stage; if (s.deco) s.frameFlat(V(0, 0, 1.55), 7, 9.3, s.vw > s.vh ? 0.95 : 1.12, { jump }) }
   play(prev, m, next) {
-    const { stage, sfx, toast, who } = this.api, L = next.last
+    const { stage, sfx, toast } = this.api, L = next.last
     this.marksOff()
+    if (L.left !== undefined) { toast(next.phase === 'end' ? `${this.api.name(L.left)} 나갔어요` : `${this.api.name(L.left)} 나갔어요. 컴퓨터가 대신 해요`); return {} }
     if (L.s) {
       this.sx = L.s; let snd = 0; const spin = [5, 7, 6, 8]; sfx.tick(0.6)
       return { dur: next.dur, update: (t) => {
@@ -146,10 +148,10 @@ class View {
       if (this.fly) { const q = clamp((t - this.fly.t) / 0.6); for (const i of this.fly.list) { const h = V((this.fly.c === 1 ? -1 : 1) * (2.9 - i * 0.62), -0.34, 3.56), g = this.men[this.fly.c][i]; g.position.lerpVectors(this.fly.p, h, ease(q)); g.position.y += Math.sin(q * Math.PI) * 2.2; g.rotation.x = q * 6.283 } }
     }, end: () => { this.fly = null; for (const c of [1, 2]) for (const g of this.men[c]) g.rotation.x = 0 } }
   }
-  inset(narrow) { return narrow ? { left: 0, right: 0, top: 128, bottom: 140 } : { left: 60, right: 150, top: innerHeight < 480 ? 50 : 80, bottom: innerHeight < 480 ? 46 : 70 } }
+  inset(narrow) { return narrow ? { left: 0, right: 0, top: this.st?.n > 2 ? 198 : 146, bottom: 140 } : { left: 60, right: 150, top: this.st?.n > 2 ? 118 : innerHeight < 480 ? 50 : 76, bottom: innerHeight < 480 ? 46 : 70 } }
   marksOff() { this.marks.forEach((m) => { m.visible = false }); this.steps.forEach((m) => { m.visible = false }); this.opts = [] }
   turn(st, mode) {
-    this.mode = mode; this.st = st; this.marksOff()
+    this.mode = mode; this.st = st; this.marksOff(); document.body.style.setProperty('--top', st.n > 2 ? '104px' : '54px')
     const { $ } = this.api, me = mode === 'me'
     $('throw').hidden = !(me && st.owed); $('throw').parentElement.hidden = !me
     this.val = null; this.choose()
@@ -167,21 +169,23 @@ class View {
     if (this.mode !== 'me') return
     const { stage, api } = this, st = this.st, S0 = this.api.stage
     if (st.owed) { if (S0.pick(e, this.sticks.map((g) => ({ p: g.position })), 70)) this.api.play('t'); return }
-    const list = this.opts.flatMap((o) => [{ o, p: this.spot(st, st.turn, o.i) ?? POS[0] }, { o, p: (o.to === DONE ? POS[0] : POS[o.to]).clone() }]), hit = S0.pick(e, list, 46)
+    const list = this.opts.flatMap((o) => [{ o, p: this.spot(st, st.team, o.i) ?? POS[0] }, { o, p: (o.to === DONE ? POS[0] : POS[o.to]).clone() }]), hit = S0.pick(e, list, 46)
     if (hit) this.api.play(hit.o.m)
   }
   tick() {
     const t = this.api.stage.t
     if (this.mode === 'me' && !this.api.busy && this.st) {
       this.marks.forEach((m) => { if (m.visible) m.scale.setScalar(1 + Math.sin(t * 5) * 0.1) })
-      const mine = this.st.pieces[this.st.turn]
-      mine.forEach((q, i) => { const p = this.spot(this.st, this.st.turn, i), on = this.opts.some((o) => o.i === i || (q.p && mine[o.i].p === q.p)); if (p) { const g = this.men[this.st.turn][i]; g.position.copy(p); if (on) g.position.y += 0.1 + Math.abs(Math.sin(t * 4)) * 0.16; g.userData.h.material.opacity = on ? 0.9 : 0.35 } })
+      const mine = this.st.pieces[this.st.team]
+      mine.forEach((q, i) => { const p = this.spot(this.st, this.st.team, i), on = this.opts.some((o) => o.i === i || (q.p && mine[o.i].p === q.p)); if (p) { const g = this.men[this.st.team][i]; g.position.copy(p); if (on) g.position.y += 0.1 + Math.abs(Math.sin(t * 4)) * 0.16; g.userData.h.material.opacity = on ? 0.9 : 0.35 } })
     }
   }
   cheer() { this.api.stage.cheer(V(0, 0.4, 0)) }
-  plate(st, c) { const n = st.pieces[c].filter((q) => q.p === DONE).length, a = st.pieces[c].length; return { score: n, pips: [a - n, a] } }
-  status(st) { return st.owed ? (st.pool.length ? '한 번 더 던지세요' : '윷을 던지세요') : `${YUT[this.val]}: 움직일 말을 누르세요` }
-  result(st, me) { const l = st.pieces[3 - st.winner].filter((q) => q.p !== DONE).length; return `말이 다 났어요. 진 쪽은 ${l}개 남았어요` }
+  plate(st, i) { const p = st.pieces[teamOf(i)], n = p.filter((q) => q.p === DONE).length; return { score: `${n}/${p.length}`, sub: st.gone[i] ? '컴퓨터가 대신' : '', tag: st.n > 2 ? TEAMS[i % 2] : '', win: st.winner === teamOf(i) } }
+  status(st) { const { mine, name, hotseat } = this.api; if (st.turn < 0) return ''; const who = hotseat ? `${name(st.turn)}: ` : ''; if (!hotseat && st.turn !== mine) return `${name(st.turn)} 차례`; return who + (this.mode === 'busy' ? '' : st.owed ? (st.pool.length ? '한 번 더 던지세요' : '윷을 던지세요') : `${YUT[this.val] ?? ''}: 움직일 말을 누르세요`) }
+  final(st, i) { return st.gone[i] ? '나감' : `${st.pieces[teamOf(i)].filter((q) => q.p === DONE).length}개 골인` }
 }
-run({ key: 'yut', title: '윷놀이', lead: '던지고, 업고, 잡으세요.', rules, themes, View, names: { 1: '빨강', 2: '파랑' }, colors: COLORS,
+const TEAMS = ['빨강', '파랑']
+document.body.classList.add('fixed')
+runCrowd({ net: 'yut4', title: '윷놀이', lead: '던지고, 업고, 잡으세요. 1대1 또는 2대2.', RULES, Table, ranks, max: MAX, sizes: [2, 4], size: 4, teams: TEAMS, themes, View, colors: [COLORS[1], COLORS[2], COLORS[1], COLORS[2]], localName: (i) => `${TEAMS[i % 2]} ${i < 2 ? 1 : 2}번`, lostText: '졌어요',
   hud: '<div id="call" aria-live="polite"></div><div id="pool" hidden></div><div class="act"><button id="throw" class="primary big">던지기</button></div>' })

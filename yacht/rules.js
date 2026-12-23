@@ -1,4 +1,6 @@
-import { rnd, makeReplay } from '../shared/rng.js'
+// 2~4명. 자리는 0부터이고 sheet[자리]가 점수판이다.
+import { makeLog } from '../shared/party.js'
+export const MAX = 4
 export const RULES = {
   quick: { name: '빠른 경기', desc: '여섯 칸만 골라 채워요.', n: 6 },
   full: { name: '제대로', desc: '열두 칸 전부. 위쪽 63점이면 보너스 35점.', n: 12 },
@@ -21,22 +23,29 @@ export function points(d, c) {
 export const upper = (s) => [0, 1, 2, 3, 4, 5].reduce((a, c) => a + (s[c] ?? 0), 0)
 export const total = (s) => Object.values(s).reduce((a, b) => a + b, 0) + (upper(s) >= 63 ? 35 : 0)
 const count = (s) => Object.keys(s).length
-/** r<고른 주사위 비트>: 고른 것은 두고 나머지를 굴린다. s<칸>: 적는다 */
-export const replay = makeReplay(RULES, () => ({ dice: null, keep: 0, left: 3, sheet: { 1: {}, 2: {} } }), (prev, m, rule, seed, n) => {
-  const k = /^([rs])(\d{1,2})$/.exec(m), v = k && +k[2]
-  if (!k || String(v) !== k[2]) return null
-  if (k[1] === 'r') {
-    if (!prev.left || v > 30 || (!prev.dice && v)) return null
-    const dice = [0, 1, 2, 3, 4].map((i) => ((v >> i) & 1 ? prev.dice[i] : 1 + Math.floor(rnd(seed, 'die', n, i) * 6)))
-    return { ...prev, dice, keep: v, left: prev.left - 1, last: { roll: v }, dur: 1.9 }
+const deal = ({ n, rule, first }) => ({ n, rule, phase: 'play', turn: first, gone: new Array(n).fill(false), dice: null, keep: 0, left: 3, sheet: Array.from({ length: n }, () => ({})), last: {}, dur: 0.3 })
+/** 다음 사람으로. 모두 다 채웠거나 한 명만 남으면 끝 */
+function next(st, from) {
+  const here = st.gone.flatMap((g, i) => (g ? [] : [i])), n = RULES[st.rule].n
+  if (here.length > 1) for (let k = 1; k <= st.n; k++) { const i = (from + k) % st.n; if (!st.gone[i] && count(st.sheet[i]) < n) return { ...st, dice: null, keep: 0, left: 3, turn: i } }
+  return { ...st, dice: null, keep: 0, left: 3, turn: -1, phase: 'end', why: here.length > 1 ? undefined : 'left' }
+}
+/** 수: r<고른 비트>:<새 눈 다섯> 고른 것은 두고 나머지를 굴린다, s<칸> 적는다, L<자리> 나감 */
+export function step(prev, m) {
+  if (prev.phase === 'end' || typeof m !== 'string') return null
+  if (/^L[0-3]$/.test(m)) { const q = +m[1]; if (q >= prev.n || prev.gone[q]) return null; const st = { ...prev, gone: prev.gone.map((v, i) => v || i === q), last: { left: q }, dur: 0.4 }; return q === prev.turn || st.gone.filter((g) => !g).length < 2 ? next(st, prev.turn) : st }
+  const k = /^(?:r(\d{1,2}):([1-6]{5})|s(\d{1,2}))$/.exec(m); if (!k) return null
+  if (k[1] !== undefined) {
+    const v = +k[1]; if (String(v) !== k[1] || !prev.left || v > 30 || (!prev.dice && v)) return null
+    return { ...prev, dice: [0, 1, 2, 3, 4].map((i) => ((v >> i) & 1 ? prev.dice[i] : +k[2][i])), keep: v, left: prev.left - 1, last: { roll: v }, dur: 1.9 }
   }
-  const s = prev.sheet[prev.turn]
-  if (!prev.dice || v > 11 || Object.hasOwn(s, v)) return null
-  const pts = points(prev.dice, v), sheet = { ...prev.sheet, [prev.turn]: { ...s, [v]: pts } }
-  const st = { ...prev, dice: null, keep: 0, left: 3, sheet, turn: 3 - prev.turn, last: { cat: v, pts, who: prev.turn, dice: prev.dice }, dur: pts >= 30 ? 1.7 : 1 }
-  if ([1, 2].every((c) => count(sheet[c]) >= RULES[rule].n)) { const d = total(sheet[1]) - total(sheet[2]); if (d) st.winner = d > 0 ? 1 : 2; else st.draw = true }
-  return st
-})
+  const v = +k[3], s = prev.sheet[prev.turn]; if (String(v) !== k[3] || !prev.dice || v > 11 || Object.hasOwn(s, v)) return null
+  const pts = points(prev.dice, v), sheet = prev.sheet.map((q, i) => (i === prev.turn ? { ...s, [v]: pts } : q))
+  return next({ ...prev, sheet, last: { cat: v, pts, who: prev.turn, dice: prev.dice }, dur: pts >= 30 ? 1.7 : 1 }, prev.turn)
+}
+export const sane = (b) => Number.isInteger(b.n) && b.n > 1 && b.n <= MAX && Object.hasOwn(RULES, b.rule) && Number.isInteger(b.first) && b.first >= 0 && b.first < b.n
+export const replay = makeLog(sane, ({ n, rule, first }) => ({ n, rule, first }), deal, step, 250)
+export const ranks = (st) => { const v = st.sheet.map((s, i) => (st.gone[i] ? -1 : total(s))); return v.map((a) => 1 + v.filter((b) => b > a).length) }
 
 // ---- 컴퓨터: 남은 굴림의 기댓값을 끝까지 계산한다 ----
 const FACT = [1, 1, 2, 6, 24, 120], combos = [[], [], [], [], [], []]
@@ -50,8 +59,8 @@ function roll(keep) { // 두고 나머지를 굴렸을 때의 [결과, 확률]
   return joined.get(id)
 }
 const BASE = [2, 5, 8, 11, 14, 17, 22, 8, 12, 10, 13, 12]
-export function ai(moves, rule, seed) {
-  const st = replay(moves, rule, seed), s = st.sheet[st.turn]
+export function ai(st) {
+  const s = st.sheet[st.turn], rule = st.rule
   if (!st.dice) return 'r0'
   const part = RULES[rule].n < 12, worth = (d, c) => { const p = points(d, c); return part ? p - BASE[c] * 0.45 : p - BASE[c] + (c < 6 ? (p - 3 * (c + 1)) * 0.3 : 0) }
   const free = CATS.map((_, c) => c).filter((c) => !Object.hasOwn(s, c)), pick = (d) => free.reduce((b, c) => { const w = worth(d, c); return w > b[0] ? [w, c] : b }, [-1e9, -1])

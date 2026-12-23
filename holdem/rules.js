@@ -1,4 +1,5 @@
 // 2~7인 노리밋 홀덤. 판 하나는 deal()로 만든 시작 상태와 수 목록이고, 누구나 step으로 되짚어 같은 장면을 본다.
+import { makeLog } from '../shared/party.js'
 export const MAX = 7
 export const RULES = {
   quick: { name: '빠른 경기', desc: '칩 500개, 최대 12판. 블라인드가 3판마다 두 배.', chips: 500, hands: 12, every: 3 },
@@ -120,16 +121,7 @@ export function sane(b) {
   if (!Number.isInteger(n) || n < 2 || n > MAX || !Object.hasOwn(RULES, b.rule) || !Number.isInteger(b.hand) || b.hand < 0 || b.hand > 99 || !Number.isInteger(b.btn) || b.btn < 0 || b.btn >= n) return false
   return nums(b.stack) && flags(b.gone) && nums(b.bust) && alive(b).length > 1
 }
-/** 직전 상태(before)와 수 목록으로 지금 판을 만든다 */
-const memo = new Map()
-export function replay(before, moves) {
-  if (!sane(before) || !Array.isArray(moves) || moves.length > 300) return null
-  const { rule, n, hand, btn, stack, gone, bust } = before, head = JSON.stringify([rule, n, hand, btn, stack, gone, bust]); let k = moves.length, st
-  while (k && !(st = memo.get(head + moves.slice(0, k).join(' ')))) k--
-  st ??= deal({ rule, n, hand, btn, stack, gone, bust })
-  for (; k < moves.length; k++) { st = step(st, moves[k]); if (!st) return null; memo.set(head + moves.slice(0, k + 1).join(' '), st); if (memo.size > 600) memo.delete(memo.keys().next().value) }
-  return st
-}
+export const replay = makeLog(sane, ({ rule, n, hand, btn, stack, gone, bust }) => ({ rule, n, hand, btn, stack, gone, bust }), deal, step, 300)
 /** 등수: 칩이 많은 순, 탈락했으면 늦게 떨어진 순. 같은 처지면 같은 등수 */
 export function ranks(st) { const v = st.stack.map((s, i) => (st.gone[i] ? 0 : s) * 1000 + (s && !st.gone[i] ? 0 : st.bust[i])); return v.map((a) => 1 + v.filter((b) => b > a).length) }
 

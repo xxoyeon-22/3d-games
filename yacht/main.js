@@ -1,8 +1,9 @@
 import * as rules from './rules.js'
-import { run } from '../shared/app.js'
+import { Table } from './table.js'
+import { runCrowd } from '../shared/crowd.js'
 import { THREE, RoundedBoxGeometry, V, rng, canvas, clamp, ease, lerp } from '../shared/stage.js'
 import './style.css'
-const { CATS, TIPS, points, total, upper } = rules, COLORS = { 1: 0xff5a5f, 2: 0x3ea6ff }
+const { CATS, TIPS, points, total, upper, RULES, MAX, ranks } = rules, COLORS = [0xff5a5f, 0x3ea6ff, 0x3ddc84, 0xffc83a], SHORT = { 9: '4연속', 10: '5연속' }
 const themes = {
   emerald: { name: '에메랄드', swatch: 'radial-gradient(circle at 50% 50%,#19c08c,#04382c 75%)', ui: '#04160f', sky: [0x02100c, 0x0d3a2c, 0x020a08], fog: [22, 60], glint: 0xffe9a8, key: 2.9, keyColor: 0xfff1d6,
     env: { sky: 0x0c2a20, lamp: 0xfff0cc, back: 0x3affb0, left: 0xffc24a, right: 0xffe0a0, floor: 0x1a4a3a }, bokeh: [0xffd27a, 0x3affb0, 0xfff0cc], table: 0x04150f, felt: '#0c6a4c', felt2: '#0a4f3a', rim: 0xe0a83a, die: '#fbfaf4', pip: '#0f3a2c', hot: '#d1263a' },
@@ -27,12 +28,12 @@ class View {
     })
     addEventListener('keydown', (e) => { if (this.mode !== 'me' || e.repeat || e.target.tagName === 'BUTTON') return; if (e.key === ' ') { e.preventDefault(); this.roll() } else if (/^[1-5]$/.test(e.key) && this.st.dice && this.st.left) this.toggle(+e.key - 1) })
     $('sheet').onclick = (e) => { const b = e.target.closest('button'); if (b && this.mode === 'me') api.play('s' + b.dataset.c) }
-    $('sheet').innerHTML = CATS.map((n, c) => `<button data-c="${c}" title="${TIPS[c]}"><span class="cn">${c < 6 ? `<svg viewBox="-2.4 -2.4 4.8 4.8" aria-hidden="true"><rect x="-2.2" y="-2.2" width="4.4" height="4.4" rx=".9"/>${PIPS[c + 1].map(([x, y]) => `<circle cx="${x * 1.15}" cy="${y * 1.15}" r=".45"/>`).join('')}</svg>` : ''}${c < 6 ? n + '의 합' : n}</span><i></i><i></i></button>`).join('') + '<div id="bonus"></div>'
+    $('sheet').innerHTML = CATS.map((n, c) => `<button data-c="${c}" title="${TIPS[c]}"><span class="cn">${c < 6 ? `<svg viewBox="-2.4 -2.4 4.8 4.8" aria-hidden="true"><rect x="-2.2" y="-2.2" width="4.4" height="4.4" rx=".9"/>${PIPS[c + 1].map(([x, y]) => `<circle cx="${x * 1.15}" cy="${y * 1.15}" r=".45"/>`).join('')}</svg>` : ''}${c < 6 ? `<em>${n}의 합</em>` : `<em>${n}</em>`}<u>${c < 6 ? '' : SHORT[c] ?? n}</u></span>${'<i></i>'.repeat(4)}</button>`).join('') + '<div id="bonus"></div>'
   }
-  inset(narrow) { return narrow ? { left: 0, right: 0, top: 118, bottom: 356 } : { left: 0, right: 330, top: innerHeight < 480 ? 76 : 112, bottom: innerHeight < 480 ? 50 : 130 } }
+  inset(narrow) { return narrow ? { left: 0, right: 0, top: 104, bottom: 356 } : { left: 0, right: this.st?.n > 2 ? 400 : 330, top: innerHeight < 480 ? 76 : 112, bottom: innerHeight < 480 ? 50 : 130 } }
   roll() { if (this.mode === 'me' && this.st.left && this.keep < 31) this.api.play('r' + this.keep) }
   toggle(i) { this.keep ^= 1 << i; this.api.sfx.tick(); this.api.live([this.keep]); this.label(); this.api.refresh() }
-  live(d) { if (this.st?.dice && this.mode === 'peer') this.keep = d[0] & 31 }
+  live(d) { if (this.st?.dice && this.mode === 'peer' && this.st.turn >= 0) this.keep = d[0] & 31 }
   build(T) {
     const { stage } = this.api, D = stage.deco
     stage.shadow(5, V(0, 0, 0.4)); stage.bokeh(T.bokeh, { n: 80 })
@@ -74,7 +75,8 @@ class View {
   }
   halo(g, o) { const h = g.userData.h; h.position.set(g.position.x, 0.07, g.position.z); h.material.opacity = o }
   play(prev, m, next) {
-    const { stage, sfx, toast, who } = this.api, L = next.last
+    const { stage, sfx, toast, name } = this.api, L = next.last
+    if (L.left !== undefined) { toast(`${name(L.left)} 나갔어요`); return {} }
     this.api.$('roll').parentElement.hidden = true
     if (L.roll !== undefined) {
       this.keep = L.roll; const n = next.left, from = this.dice.map((g) => ({ p: prev.dice ? g.position.clone() : V(2.4, 1, 5), q: g.quaternion.clone() })), snd = [0, 0, 0, 0, 0], ax = [0, 1, 2, 3, 4].map((i) => V(Math.sin(i * 2.4 + n), 0.35, Math.cos(i * 1.7 + n)).normalize())
@@ -90,29 +92,30 @@ class View {
         const b = u >= 0.72 ? 2 : u >= 0.4 ? 1 : 0; if (b > snd[i]) { snd[i] = b; sfx.wood(b === 1 ? 0.6 : 0.35); if (b === 1) stage.spray(g.position, { n: 2, up: 1, wide: 1, size: 0.13, life: 0.5, colors: [stage.T.glint] }) }
       }), end: () => {
         this.pose = true
-        const best = [11, 10, 8, 7].find((c) => !Object.hasOwn(next.sheet[next.turn], c) && points(next.dice, c)); if (best !== undefined) { sfx.good(); if (best >= 10) { stage.cheer(V(0, 0.3, 0), 0.7); toast(CATS[best] + '!') } }
+        const best = [11, 10, 8, 7].find((c) => !Object.hasOwn((next.sheet[next.turn] ?? {}), c) && points(next.dice, c)); if (best !== undefined) { sfx.good(); if (best >= 10) { stage.cheer(V(0, 0.3, 0), 0.7); toast(CATS[best] + '!') } }
       } }
     }
     let done = false; this.paint(next, 'busy', L)
     return { dur: next.dur, update: (t) => {
-      if (!done) { done = true; L.pts ? sfx.good() : sfx.bad(); toast(`${who(L.who)} ${CATS[L.cat]}${L.cat < 6 ? '의 합' : ''} ${L.pts}점`); if (L.pts >= 30) { stage.cheer(V(0, 0.3, 0), 0.8); stage.shake(0.06) } }
+      if (!done) { done = true; L.pts ? sfx.good() : sfx.bad(); toast(`${name(L.who)} ${CATS[L.cat]}${L.cat < 6 ? '의 합' : ''} ${L.pts}점`); if (L.pts >= 30) { stage.cheer(V(0, 0.3, 0), 0.8); stage.shake(0.06) } }
       this.dice.forEach((g, i) => { const k = ease((t - 0.25 - i * 0.05) / 0.45); g.scale.setScalar(Math.max(0.001, 1 - k)); g.rotation.y += 0.16; g.position.y += k * 0.09; this.halo(g, 0); if (k > 0 && k < 0.2) stage.spray(g.position, { n: 1, up: 2, wide: 1, size: 0.2, life: 0.6, colors: [stage.T.glint] }) })
     }, end: () => { this.dice.forEach((g) => { g.scale.setScalar(1); g.visible = false }); this.pose = null } }
   }
-  turn(st, mode) { this.mode = mode; this.st = st; if (mode !== 'busy') this.keep = 0; this.paint(st, mode); this.label() }
+  turn(st, mode) { this.mode = mode; this.st = st; document.body.style.setProperty('--n', st.n); document.body.classList.toggle('many', st.n > 2); if (mode !== 'busy') this.keep = 0; this.paint(st, mode); this.label() }
   label() { const { $ } = this.api, b = $('roll'), st = this.st; b.parentElement.hidden = this.mode !== 'me' || !st.left; b.disabled = this.keep === 31; b.textContent = st.dice ? `다시 굴리기 (${st.left}번)` : '굴리기' }
   paint(st, mode, last) {
-    const { $, mine } = this.api, cols = mine ? [mine, 3 - mine] : [1, 2], me = mode === 'me'
+    const { $ } = this.api, cols = [0, 1, 2, 3], me = mode === 'me'
     for (const b of $('sheet').querySelectorAll('button')) {
       const c = +b.dataset.c, open = me && st.dice && !Object.hasOwn(st.sheet[st.turn], c); b.disabled = !open; b.classList.toggle('new', last?.cat === c)
-      ;[...b.querySelectorAll('i')].forEach((el, k) => { const w = cols[k], v = st.sheet[w][c], hint = open && w === st.turn; el.textContent = v ?? (hint ? points(st.dice, c) : ''); el.className = v !== undefined ? 'got' : hint ? (points(st.dice, c) ? 'hint' : 'zero') : ''; el.style.setProperty('--c', '#' + COLORS[w].toString(16).padStart(6, '0')) })
+      ;[...b.querySelectorAll('i')].forEach((el, k) => { const w = cols[k]; el.hidden = w >= st.n; if (el.hidden) return; const v = st.sheet[w][c], hint = open && w === st.turn; el.textContent = v ?? (hint ? points(st.dice, c) : ''); el.className = (w === st.turn ? 'cur ' : '') + (v !== undefined ? 'got' : hint ? (points(st.dice, c) ? 'hint' : 'zero') : ''); el.style.setProperty('--c', '#' + COLORS[w].toString(16).padStart(6, '0')) })
     }
-    $('bonus').innerHTML = `<span class="cn">위쪽 63점이면 +35</span>${cols.map((w) => `<i>${upper(st.sheet[w])}/63</i>`).join('')}`
+    $('bonus').innerHTML = `<span class="cn">위쪽 63점이면 +35</span>${cols.slice(0, st.n).map((w) => `<i>${upper(st.sheet[w])}</i>`).join('')}`
   }
   cheer() { this.api.stage.cheer(V(0, 0.4, 0)) }
-  plate(st, c) { const n = Object.keys(st.sheet[c]).length, all = Object.keys(st.sheet[1]).length; return { score: total(st.sheet[c]), sub: `${n}칸 채움` } }
-  status(st) { return !st.dice ? '주사위를 굴리세요' : st.left ? '둘 주사위를 누르거나, 점수 칸을 고르세요' : '점수 칸을 고르세요' }
-  result(st, me) { return `${total(st.sheet[me])} 대 ${total(st.sheet[3 - me])}` }
+  plate(st, i) { return { score: total(st.sheet[i]), sub: st.gone[i] ? '나감' : `${Object.keys(st.sheet[i]).length}칸`, dim: st.gone[i], win: st.phase === 'end' && ranks(st)[i] === 1 } }
+  status(st) { const { mine, name, hotseat } = this.api; if (st.turn < 0) return ''; if (!hotseat && st.turn !== mine) return `${name(st.turn)} 차례`; return (hotseat ? `${name(st.turn)}: ` : '') + (!st.dice ? '주사위를 굴리세요' : st.left ? '둘 주사위를 누르거나, 점수 칸을 고르세요' : '점수 칸을 고르세요') }
+  final(st, i) { return st.gone[i] ? '나감' : `${total(st.sheet[i])}점` }
 }
-run({ key: 'yacht', title: '요트 다이스', lead: '주사위 다섯 개로 채우는 점수판.', rules, themes, View, names: { 1: '빨강', 2: '파랑' }, colors: COLORS, turnMs: 60000,
+document.body.classList.add('fixed')
+runCrowd({ net: 'yacht4', title: '요트 다이스', lead: '주사위 다섯 개로 채우는 점수판. 최대 4명.', RULES, Table, ranks, max: MAX, sizes: [2, 3, 4], size: 4, themes, View, colors: COLORS, localName: (i) => `${i + 1}번`, turnMs: 60000,
   hud: '<div id="sheet"></div><div class="act"><button id="roll" class="primary big">굴리기</button></div>' })

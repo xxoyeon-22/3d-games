@@ -26,7 +26,7 @@ const shell = (G) => `
   <h2 id="waitTitle"></h2><p id="waitText"></p>
   <ul id="who"></ul>
   <div id="linkBox"><input id="link" readonly aria-label="초대 링크"><button id="copy" class="primary">링크 복사</button></div>
-  <div id="hostBox"><div class="row"><button id="bot">컴퓨터 넣기</button><button id="nobot">컴퓨터 빼기</button></div><button id="start" class="primary">시작하기</button></div>
+  <div id="hostBox"><button id="mix">팀 섞기</button><div class="row"><button id="bot">컴퓨터 넣기</button><button id="nobot">컴퓨터 빼기</button></div><button id="start" class="primary">시작하기</button></div>
   <button id="cancel">그만두기</button>
 </section>
 <section id="game">
@@ -45,6 +45,7 @@ export function runCrowd(G) {
   const store = (s) => ({ get: (k) => { try { return JSON.parse(s.getItem(`${K}:${k}`)) } catch { return null } }, set: (k, v) => { try { v == null ? s.removeItem(`${K}:${k}`) : s.setItem(`${K}:${k}`, JSON.stringify(v)) } catch {} } })
   const local = store(localStorage), session = store(sessionStorage)
   document.body.dataset.screen = 'home'; document.body.insertAdjacentHTML('afterbegin', shell(G))
+  if (G.teams) $('nick').parentElement.before(make('div', { className: 'count team' }, ...document.querySelector('.count').childNodes)), document.querySelector('.count:not(.team)').remove(), document.querySelector('.go').after(make('div', { className: 'row' }, $('cpu'), $('local')))
   let me = rand(12), table = null, mode = null, demo = null, topic = null // mode: online, cpu, local
   let disp = null, queue = [], act = null, turnKey = null, holes = {}, dismissed = null, overKey = null, overT, seeking = null, joinedAt = 0
   const screen = () => document.body.dataset.screen, playing = () => !!table?.on, cur = () => (playing() ? table : demo)
@@ -52,17 +53,17 @@ export function runCrowd(G) {
   // ---------- 장면 ----------
   const stage = new Stage($('stage'))
   const api = {
-    stage, $, sfx, toast, refresh, play: (m) => { if (act || queue.length || !canPlay()) return false; const ok = table.play(m); if (ok) turnKey = null; return ok },
+    live: (d) => table?.live(d), stage, $, sfx, toast, refresh, play: (m) => { if (act || queue.length || !canPlay()) return false; const ok = table.play(m); if (ok) turnKey = null; return ok },
     get mine() { return playing() && mode !== 'local' ? table.seat : -1 }, get demo() { return !playing() }, get hotseat() { return mode === 'local' && playing() }, get busy() { return !!act }, get pending() { return !!table?.pending },
     hole: (i) => holes[(act ?? disp)?.key]?.[i] ?? null, name: (i) => cur()?.seats[i]?.name ?? '', seats: () => [...document.querySelectorAll('.seat')], rebuild: () => setTheme(themeKey),
   }
-  const canPlay = () => playing() && disp && disp.key === table.handKey && disp.n === table.moves.length && G.canPlay(disp.st) && (mode === 'local' || disp.st.turn === table.seat) && !table.pending
+  const canPlay = () => playing() && disp && disp.key === table.handKey && disp.n === table.moves.length && disp.st.turn >= 0 && (mode === 'local' || disp.st.turn === table.seat) && !table.pending
   const view = new G.View(api)
   let themeKey = Object.hasOwn(G.themes, local.get('theme') ?? '') ? local.get('theme') : Object.keys(G.themes)[0]
   const setTheme = (k) => { themeKey = k; stage.setTheme(G.themes[k], (T) => view.build(T)); act = null; turnKey = null; if (cur()) jump() }
   stage.onTick = (dt) => { advance(dt); view.tick?.(dt) }; stage.onResize = () => view.resize?.()
 
-  const at = (t, n = t.moves.length) => G.replay(t.before, t.moves.slice(0, n))
+  const at = (t, n = t.moves.length) => t.replay(t.before, t.moves.slice(0, n))
   function jump() { const t = cur(); act = null; queue = []; keep(t); disp = { key: t.handKey, n: t.moves.length, st: t.state }; turnKey = null; view.place(disp.st, true); pump() }
   function keep(t) { // 다음 판 카드가 지난 판 장면에 섞이지 않게 판마다 따로 기억한다
     if (!t.hole) return
@@ -85,7 +86,7 @@ export function runCrowd(G) {
     feed()
     if (act) return refresh()
     const q = queue.shift()
-    if (q) { turnKey = null; view.turn(q.prev ?? q.st, 'busy'); act = { ...q, t: 0, dur: q.st.dur }; Object.assign(act, q.deal ? view.deal(q.st) : view.play(q.prev, q.m, q.st)); return refresh() }
+    if (q) { turnKey = null; view.turn(q.prev ?? q.st, 'busy'); act = { ...q, t: 0, dur: q.st.dur }; if (q.deal && !view.deal) view.place(q.st, true); Object.assign(act, q.deal ? view.deal?.(q.st) : view.play(q.prev, q.m, q.st)); return refresh() }
     if (!disp) return
     const how = disp.st.phase === 'end' ? 'end' : canPlay() ? 'me' : 'peer', key = `${disp.key}|${disp.n}|${how}`
     if (key !== turnKey) { turnKey = key; view.turn(disp.st, how) }
@@ -110,11 +111,11 @@ export function runCrowd(G) {
     const end = !act && !queue.length && disp && (disp.st.phase === 'end' || lost()), key = end ? disp.key : null
     if (!key) { overKey = dismissed = null; clearTimeout(overT); $('over').hidden = true; return }
     const r = G.ranks(disp.st), mine = api.mine, first = r.flatMap((v, i) => (v === 1 ? [i] : [])), names = first.map(api.name).join(', '), won = mine >= 0 && r[mine] === 1
-    $('overTitle').textContent = mine < 0 ? `${names} 승리` : won ? (first.length > 1 ? '공동 1등이에요' : '이겼어요') : G.lostText?.(disp.st, mine) ?? `${r[mine]}등이에요`
+    $('overTitle').textContent = mine < 0 ? `${names} 승리` : won ? (first.length > 1 && !G.teams ? '공동 1등이에요' : '이겼어요') : G.lostText?? `${r[mine]}등이에요`
     const wait = mode === 'online' && !table.host; $('again').disabled = wait; $('again').textContent = wait ? '방장이 시작하길 기다리는 중' : '한 판 더'
     if (key === overKey) { if (dismissed === key) $('over').hidden = true; return }
     overKey = key; clearTimeout(overT)
-    $('overList').replaceChildren(...r.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]).map(([v, i]) => make('li', { className: i === mine ? 'mine' : '' }, make('span', { textContent: `${v}등` }), make('b', { textContent: api.name(i) }), make('span', { textContent: view.final(disp.st, i) }))))
+    $('overList').replaceChildren(...r.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]).map(([v, i]) => make('li', { className: i === mine ? 'mine' : '' }, make('span', { textContent: G.teams ? G.teams[i % 2] : `${v}등` }), make('b', { textContent: api.name(i) }), make('span', { textContent: view.final(disp.st, i) }))))
     if (won || mine < 0) { sfx.great(); view.cheer?.(first[0]) } else sfx.bad()
     overT = setTimeout(() => { $('over').hidden = false }, 900)
   }
@@ -130,10 +131,10 @@ export function runCrowd(G) {
   // ---------- 사람 모으기 ----------
   let online = false
   const net = new Net((ok) => { online = ok; if (ok) table?.broadcast() }), open = Object.fromEntries(Object.keys(RULES).map((r) => [r, new Map()])), say = (r, m) => net.pub(`${K}/lobby/${r}`, { ...m, from: me })
-  for (const r of Object.keys(RULES)) net.sub(`${K}/lobby/${r}`, (m) => { if (m.from === me) return; if (m.t === 'open' && /^[a-z0-9]{4,20}$/.test(m.room) && Number.isInteger(m.n) && open[r].size < 200) open[r].set(m.room, { n: m.n, at: Date.now() }); else if (m.t === 'shut') open[r].delete(m.room) })
-  function enter({ code, host, r, kind, saved }) {
+  for (const r of Object.keys(RULES)) net.sub(`${K}/lobby/${r}`, (m) => { if (m.from === me) return; if (m.t === 'open' && /^[a-z0-9]{4,20}$/.test(m.room) && Number.isInteger(m.n) && open[r].size < 200) open[r].set(m.room, { n: m.n, size: m.size ?? max, at: Date.now() }); else if (m.t === 'shut') open[r].delete(m.room) })
+  function enter({ code, host, r, kind, size, saved }) {
     quitTable(); mode = 'online'; topic = `${K}/room/${code}`; joinedAt = Date.now()
-    table = new Table({ id: me, name: nick(), code, host, rule: r, kind, saved, turnMs, isOnline: () => online, send: (m) => net.pub(topic, m), onChange }); net.sub(topic, (m) => table?.receive(m)); onChange()
+    table = new Table({ id: me, name: nick(), code, host, rule: r, kind, size, saved, turnMs, isOnline: () => online, send: (m) => net.pub(topic, m), onChange }); table.onLive = (d) => { if (!act && !queue.length) view.live?.(d) }; net.sub(topic, (m) => table?.receive(m)); onChange()
   }
   let was = false
   function onChange() {
@@ -149,25 +150,25 @@ export function runCrowd(G) {
   function reset() { act = null; queue = []; disp = null; holes = {}; // 시연 판의 패가 진짜 경기에 섞이지 않게 비운다
     turnKey = null; $('over').hidden = true; overKey = dismissed = null; if (!playing()) newDemo() }
   function waitRoom() {
-    const t = table, n = t.players.length, invite = t.kind === 'invite', s = t.startAt ? Math.ceil(Math.max(0, t.startAt - Date.now()) / 1000) : null
+    const t = table, n = t.players.length, max = t.size, invite = t.kind === 'invite', s = t.startAt ? Math.ceil(Math.max(0, t.startAt - Date.now()) / 1000) : null
     $('waitTitle').textContent = !t.hostId ? '들어가는 중' : invite ? '친구를 불러오세요' : '사람을 모으는 중'
-    $('waitText').textContent = !online && performance.now() > 12000 ? '서버에 연결하는 중이에요. 인터넷 연결을 확인해 주세요.' : !t.hostId ? '방을 만든 친구가 접속해 있으면 바로 들어가요.' : s != null ? `${s}초 뒤에 시작해요. 최대 ${max}명까지 들어올 수 있어요.` : `${RULES[t.rule].name}, 최대 ${max}명. ${t.host ? (invite ? '링크를 보내고 다 모이면 시작하세요.' : '한 명만 더 오면 시작할 수 있어요.') : '방장이 시작하면 바로 시작돼요.'}`
-    $('who').replaceChildren(...t.players.map((p) => make('li', { className: p.away ? 'away' : '' }, make('b', { textContent: p.name }), make('span', { textContent: [p.id === me && '나', p.id === t.hostId && '방장', p.bot && '컴퓨터', p.away && '연결 끊김'].filter(Boolean).join(' · ') }))))
-    $('linkBox').hidden = !invite || !t.hostId; $('link').value = `${location.origin}${location.pathname}?room=${t.code}`; $('hostBox').hidden = !t.host; $('start').disabled = !G.canStart(t.players.filter((p) => !p.away).length); $('bot').disabled = n >= max; $('nobot').disabled = !t.players.some((p) => p.bot)
+    $('waitText').textContent = !online && performance.now() > 12000 ? '서버에 연결하는 중이에요. 인터넷 연결을 확인해 주세요.' : !t.hostId ? '방을 만든 친구가 접속해 있으면 바로 들어가요.' : s != null ? `${s}초 뒤에 시작해요. ${G.teams && max > 2 ? '모자란 자리는 컴퓨터가 채워요.' : `최대 ${max}명까지 들어올 수 있어요.`}` : `${RULES[t.rule].name}, 최대 ${max}명. ${t.host ? (invite ? '링크를 보내고 다 모이면 시작하세요.' : '한 명만 더 오면 시작할 수 있어요.') + (G.teams && max > 2 ? ' 모자라면 컴퓨터가 채워요.' : '') : '방장이 시작하면 바로 시작돼요.'}`
+    $('who').replaceChildren(...t.players.map((p, i) => make('li', { className: p.away ? 'away' : '' }, make('b', { textContent: p.name }), make('span', { textContent: [G.teams?.[i % 2], p.id === me && '나', p.id === t.hostId && '방장', p.bot && '컴퓨터', p.away && '연결 끊김'].filter(Boolean).join(' · ') }))))
+    $('linkBox').hidden = !invite || !t.hostId; $('link').value = `${location.origin}${location.pathname}?room=${t.code}`; $('hostBox').hidden = !t.host; $('start').disabled = t.players.filter((p) => !p.away).length < 2; $('mix').hidden = !G.teams || n < 2; $('bot').disabled = n >= max; $('nobot').disabled = !t.players.some((p) => p.bot)
     if (screen() !== 'wait') show('wait')
   }
-  function seek(r) { quitTable(); seeking = { r, at: Date.now() }; $('waitTitle').textContent = '사람을 찾고 있어요'; $('waitText').textContent = '열려 있는 테이블을 찾는 중이에요.'; $('who').replaceChildren(); $('linkBox').hidden = $('hostBox').hidden = true; show('wait') }
+  function seek(r, size = seats()) { quitTable(); seeking = { r, size, at: Date.now() }; $('waitTitle').textContent = '사람을 찾고 있어요'; $('waitText').textContent = '열려 있는 테이블을 찾는 중이에요.'; $('who').replaceChildren(); $('linkBox').hidden = $('hostBox').hidden = true; show('wait') }
   /** 열린 테이블이 있으면 들어가고, 없으면 새로 연다. 혼자 연 테이블끼리는 하나로 합친다 */
   function find() {
     const n = Date.now(); for (const m of Object.values(open)) for (const [k, v] of m) if (n - v.at > 7000) m.delete(k)
     for (const el of document.querySelectorAll('[data-wait]')) { const c = [...open[el.dataset.wait].values()].reduce((a, v) => a + v.n, 0); el.textContent = c ? `${c}명 기다리는 중` : '' }
-    const pick = (r, bad) => [...open[r]].filter(([k, v]) => v.n < max && k !== bad).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1))[0]
-    if (seeking && n - seeking.at > 2600 && online) { const { r, bad } = seeking, t = pick(r, bad); seeking = null; enter(t ? { code: t[0], host: false, r, kind: 'quick' } : { code: rand(12), host: true, r, kind: 'quick' }) }
+    const pick = (r, size, bad) => [...open[r]].filter(([k, v]) => v.size === size && v.n < size && k !== bad).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1))[0]
+    if (seeking && n - seeking.at > 2600 && online) { const { r, size, bad } = seeking, t = pick(r, size, bad); seeking = null; enter(t ? { code: t[0], host: false, r, size, kind: 'quick' } : { code: rand(12), host: true, r, size, kind: 'quick' }) }
     if (table?.kind !== 'quick' || mode !== 'online' || table.on) return
-    if (!table.hostId) { if (n - joinedAt > 9000) { const { rule: r, code } = table; seek(r); seeking.bad = code } return }
+    if (!table.hostId) { if (n - joinedAt > 9000) { const { rule: r, code, size } = table; seek(r, size); seeking.bad = code } return }
     if (!table.host) return
-    if (table.people.length === 1 && !table.players.some((p) => p.bot)) { const o = pick(table.rule, table.code); if (o && (o[1].n > 1 || o[0] < table.code)) return enter({ code: o[0], host: false, r: table.rule, kind: 'quick' }) }
-    if (n - (find.last ?? 0) > 2000) { find.last = n; say(table.rule, { t: 'open', room: table.code, n: table.people.length }) }
+    if (table.people.length === 1 && !table.players.some((p) => p.bot)) { const o = pick(table.rule, table.size, table.code); if (o && (o[1].n > 1 || o[0] < table.code)) return enter({ code: o[0], host: false, r: table.rule, size: table.size, kind: 'quick' }) }
+    if (n - (find.last ?? 0) > 2000) { find.last = n; say(table.rule, { t: 'open', room: table.code, n: table.people.length, size: table.size }) }
   }
   function quitTable() {
     seeking = null; if (table && mode === 'online') { table.leave(); if (table.host) say(table.rule, { t: 'shut', room: table.code }); net.unsub(topic); session.set('room', null) }
@@ -180,7 +181,7 @@ export function runCrowd(G) {
     quitTable(); mode = kind; table = solo(kind, count()); table.onChange = onChange; table.start()
   }
   function solo(kind, n) {
-    const t = new Table({ id: me, name: kind === 'local' ? G.localName(0) : kind === 'demo' ? '알파' : nick(), code: 'solo', host: true, rule: rule(), turnMs: Infinity, open: kind === 'local' })
+    const t = new Table({ id: me, name: kind === 'local' ? G.localName(0) : kind === 'demo' ? '알파' : nick(), code: 'solo', host: true, rule: rule(), turnMs: Infinity, open: kind === 'local', size: n })
     for (let i = 1; i < n; i++) if (kind === 'local') t.players.push({ id: 'p' + i, name: G.localName(i), bot: false, pub: '', away: false }); else t.addBot()
     if (kind === 'demo') t.players[0] = { ...t.players[0], id: 'bot9', bot: true }
     return t
@@ -188,16 +189,16 @@ export function runCrowd(G) {
   function newDemo() { if (playing()) return; demo = solo('demo', count()); demo.onChange = () => { if (!playing()) setTimeout(pump) }; demo.start(); act = null; queue = []; disp = null; holes = {}; pump() }
 
   // ---------- 버튼 ----------
-  const rule = () => document.querySelector('[name=rule]:checked').value, nick = () => cleanName($('nick').value), sizes = G.sizes, count = () => sizes[size]
-  let size = Math.max(0, sizes.indexOf(local.get('count') ?? G.size)); const setSize = (v) => { size = Math.min(sizes.length - 1, Math.max(0, v)); $('count').textContent = `${count()}명`; $('less').disabled = !size; $('more1').disabled = size === sizes.length - 1; local.set('count', count()) }
+  const rule = () => document.querySelector('[name=rule]:checked').value, nick = () => cleanName($('nick').value), sizes = G.sizes, count = () => sizes[size], seats = () => (G.teams ? count() : max) // 팀전은 고른 인원으로 방을 연다
+  let size = Math.max(0, sizes.indexOf(local.get('count') ?? G.size)); const setSize = (v) => { size = Math.min(sizes.length - 1, Math.max(0, v)); $('count').textContent = G.teams ? (count() > 2 ? '2대2' : '1대1') : `${count()}명`; $('less').disabled = !size; $('more1').disabled = size === sizes.length - 1; local.set('count', count()) }
   $('less').onclick = () => { setSize(size - 1); newDemo() }; $('more1').onclick = () => { setSize(size + 1); newDemo() }; setSize(size)
   $('nick').value = local.get('nick') ?? '손님' + (100 + Math.floor(Math.random() * 900)); local.set('nick', $('nick').value); $('nick').onchange = () => { $('nick').value = nick(); local.set('nick', nick()) }
   document.querySelector(`[name=theme][value=${themeKey}]`).checked = true
   document.querySelectorAll('[name=theme]').forEach((r) => { r.onchange = () => { local.set('theme', r.value); setTheme(r.value) } })
   if (Object.hasOwn(RULES, local.get('rule') ?? '')) document.querySelector(`[name=rule][value=${local.get('rule')}]`).checked = true
   document.querySelectorAll('[name=rule]').forEach((r) => { r.onchange = () => { local.set('rule', rule()); newDemo() } })
-  $('quick').onclick = () => seek(rule()); $('invite').onclick = () => enter({ code: rand(8), host: true, r: rule(), kind: 'invite' }); $('cancel').onclick = quit; $('cpu').onclick = () => begin('cpu'); $('local').onclick = () => begin('local')
-  $('bot').onclick = () => table?.addBot(); $('nobot').onclick = () => table?.dropBot(); $('start').onclick = () => table?.start()
+  $('quick').onclick = () => seek(rule()); $('invite').onclick = () => enter({ code: rand(8), host: true, r: rule(), size: seats(), kind: 'invite' }); $('cancel').onclick = quit; $('cpu').onclick = () => begin('cpu'); $('local').onclick = () => begin('local')
+  $('bot').onclick = () => table?.addBot(); $('nobot').onclick = () => table?.dropBot(); $('start').onclick = () => table?.start(); $('mix').onclick = () => table?.mix()
   $('copy').onclick = async () => {
     const url = $('link').value
     if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { return await navigator.share({ title: `${G.title} 같이 할래?`, url }) } catch (e) { if (e.name === 'AbortError') return } }

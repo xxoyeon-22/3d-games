@@ -1,7 +1,7 @@
 #call { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.5); font: 400 clamp(72px, 13vw, 150px)/1 'Black Han Sans', sans-serif; color: #fff; text-shadow: 0 6px 30px #000a; opacity: 0; pointer-events: none; transition: .18s; }
 #call.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 #call.big2 { color: #ffd95a; }
-#pool { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 140px); transform: translateX(-50%); display: flex; gap: 8px; }
+#pool { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + var(--top, 52px) + 42px); transform: translateX(-50%); display: flex; gap: 8px; }
 #pool button { font: 400 20px/1 'Black Han Sans', sans-serif; min-width: 56px; background: var(--glass); }
 #pool button.sel { background: #ffd95a; color: #2a1400; border-color: #ffd95a; }
 @media (min-width: 760px) { #pool { left: clamp(12px, 3vw, 48px); top: 50%; transform: translateY(-50%); flex-direction: column; } .act { left: auto; right: clamp(12px, 3vw, 48px); transform: none; bottom: 26%; } }

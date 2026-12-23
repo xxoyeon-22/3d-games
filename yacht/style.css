@@ -1,18 +1,21 @@
 #home h1 { font-size: clamp(52px, 5.4vw, 76px); }
-#sheet { position: fixed; right: clamp(12px, 2vw, 32px); top: 96px; width: 300px; display: grid; gap: 3px; padding: 8px; border-radius: 14px; background: var(--glass); max-height: calc(100vh - 110px); overflow-y: auto; }
-#sheet button, #bonus { display: grid; grid-template-columns: 1fr 48px 48px; align-items: center; min-height: 0; height: clamp(26px, 4.9vh, 40px); padding: 0 6px 0 10px; border-radius: 7px; text-align: left; font-size: 15px; background: #ffffff0d; border-color: #0000; opacity: 1; }
+#sheet { position: fixed; right: clamp(12px, 2vw, 32px); top: 96px; width: calc(150px + var(--n, 2) * 52px); display: grid; gap: 3px; padding: 8px; border-radius: 14px; background: var(--glass); max-height: calc(100vh - 110px); overflow-y: auto; }
+#sheet button, #bonus { display: grid; grid-template-columns: 1fr repeat(var(--n, 2), 48px); align-items: center; min-height: 0; height: clamp(26px, 4.9vh, 40px); padding: 0 6px 0 10px; border-radius: 7px; text-align: left; font-size: 15px; background: #ffffff0d; border-color: #0000; opacity: 1; }
 #sheet button:not(:disabled) { border-color: #ffffff33; cursor: pointer; } #sheet button:not(:disabled):hover { background: #ffffff2e; }
 #sheet i { font-style: normal; text-align: center; font-variant-numeric: tabular-nums; }
 #sheet i.got { font-weight: 700; color: color-mix(in srgb, var(--c) 45%, #fff); } #sheet i.hint { color: #ffd95a; font-weight: 700; } #sheet i.zero { color: #ffffff66; }
+.cn em { font-style: normal; } .cn u { display: none; text-decoration: none; } #sheet i.cur { background: #ffffff1f; border-radius: 5px; align-self: stretch; display: grid; place-content: center; }
 #sheet button.new { background: #ffd95a40; }
 .cn { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .cn svg { width: 20px; height: 20px; flex: none; } .cn rect { fill: #fff; } .cn circle { fill: #16233f; }
 #bonus { background: none; font-size: 13px; color: var(--dim); height: 26px; }
-@media (min-width: 760px) { .act { left: calc(50% - 165px); } #p2 { right: 346px; } #status { left: calc(50% - 165px); max-width: 40vw; top: 82px; font-size: 14px; } .plate { width: min(250px, 24vw); } nav { left: calc(50% - 165px); } }
+@media (min-width: 760px) { body { --shift: calc(95px + var(--n, 2) * 26px); } .act { left: calc(50% - var(--shift)); } nav { left: calc(50% - var(--shift)); } #status { left: calc(50% - var(--shift)); top: 82px; font-size: 14px; } .fixed #seats { right: calc(190px + var(--n, 2) * 52px); grid-template-columns: repeat(var(--n, 2), minmax(0, 200px)); justify-content: center; } }
 @media (max-width: 759px) {
   #home h1 { font-size: 50px; }
   #sheet { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(6, auto) auto; padding: 6px; gap: 3px; max-height: none; }
-  #sheet button { height: 32px; font-size: 13px; grid-template-columns: 1fr 28px 28px; padding: 0 3px 0 6px; } .cn { gap: 5px; letter-spacing: -.03em; } .cn svg { width: 17px; height: 17px; }
-  #bonus { grid-column: 1 / -1; grid-row: 7; height: 20px; grid-template-columns: 1fr 60px 60px; }
+  #sheet button { height: 32px; font-size: 13px; grid-template-columns: 1fr repeat(var(--n, 2), 28px); padding: 0 3px 0 6px; } .cn { gap: 5px; letter-spacing: -.03em; } .cn svg { width: 17px; height: 17px; }
+  #bonus { grid-column: 1 / -1; grid-row: 7; height: 20px; grid-template-columns: 1fr repeat(var(--n, 2), 40px); }
+  .many #sheet button { grid-template-columns: 1fr repeat(var(--n), 25px); font-size: 12px; padding: 0 2px 0 4px; } .many .cn em { display: none; } .many .cn u { display: inline; }
+  .fixed #seats { grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); } .many .seat { padding: 3px 5px 5px; } .many .seat strong { font-size: 17px; }
   .act { bottom: calc(306px + env(safe-area-inset-bottom)); } .big { min-height: 46px; font-size: 20px; }
 }
 @media (max-height: 480px) and (min-width: 760px) { #sheet { top: 6px; max-height: calc(100vh - 12px); gap: 1px; padding: 4px 8px; } #sheet button { height: 25px; font-size: 13px; } }

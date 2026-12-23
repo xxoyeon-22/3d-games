@@ -1,4 +1,4 @@
-import { MAX, RULES, HANDS, limits, nameOf, ranks, replay } from './rules.js'
+import { MAX, RULES, HANDS, limits, nameOf, ranks } from './rules.js'
 import { Table } from './table.js'
 import { runCrowd } from '../shared/crowd.js'
 import { THREE, V, rng, canvas, clamp, ease, lerp, hex } from '../shared/stage.js'
@@ -183,6 +183,6 @@ class View {
   status(st) { return `${st.hand}번째 판 · 블라인드 ${st.bb / 2}/${st.bb}` }
   final(st, i) { return st.gone[i] ? '나감' : st.stack[i] ? `칩 ${won(st.stack[i])}` : `${st.bust[i]}번째 판 탈락` }
 }
-runCrowd({ net: 'holdem7', title: '텍사스 홀덤', lead: '가상 칩으로만 하는 홀덤. 최대 7명.', RULES, Table, replay, ranks, max: MAX, sizes: [2, 3, 4, 5, 6, 7], size: 5, themes, View, colors: COLORS, localName: (i) => `${i + 1}번`,
-  canPlay: (st) => st.phase === 'bet', canStart: (n) => n >= 2, isOut: (st, i) => !st.stack[i] && !!st.out, nav: '<button id="help">족보</button>',
+runCrowd({ net: 'holdem7', title: '텍사스 홀덤', lead: '가상 칩으로만 하는 홀덤. 최대 7명.', RULES, Table, ranks, max: MAX, sizes: [2, 3, 4, 5, 6, 7], size: 5, themes, View, colors: COLORS, localName: (i) => `${i + 1}번`,
+  isOut: (st, i) => !st.stack[i] && !!st.out, nav: '<button id="help">족보</button>',
   hud: '<div id="pot"></div><div id="call2" aria-live="polite"></div><div id="hand"></div><button id="peek" hidden></button><div id="panel" hidden><div id="more"><input id="bet" type="range" min="0" max="100" step="0.5" aria-label="거는 금액"><div id="sizes"><button data-k="0.5">½ 팟</button><button data-k="1">팟</button><button data-k="all">올인</button></div></div><div class="btns"><button id="fold">폴드</button><button id="call"></button><button id="raise" class="primary"></button></div></div>' })
