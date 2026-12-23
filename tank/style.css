@@ -1,0 +1,20 @@
+#home h1 { font-size: clamp(46px, 4.9vw, 70px); }
+#stage canvas { cursor: crosshair; }
+#wind { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 10px; background: var(--glass); font-size: 14px; white-space: nowrap; }
+#wind span { color: var(--dim); } #wind svg { width: 54px; height: 18px; fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#radar { display: none; }
+#panel { position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-radius: 16px; background: var(--glass); user-select: none; -webkit-user-select: none; }
+.mv { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; } .mv button { width: 48px; padding: 0; touch-action: none; color: var(--ink); }
+#arms { display: flex; gap: 6px; } #arms button { padding: 3px 12px; line-height: 1.25; font-size: 15px; } #arms small { display: block; font-size: 11px; color: var(--dim); }
+#arms .sel { background: #ffd95a; border-color: #ffd95a; color: #2a1400; } #arms .sel small { color: #5a3a00; }
+.fr { display: flex; align-items: center; gap: 12px; } #meter { font-size: 14px; color: var(--dim); white-space: nowrap; } #meter b { color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; display: inline-block; min-width: 30px; }
+#fire { min-width: 104px; min-height: 50px; padding: 0 14px; }
+@media (max-width: 759px) {
+  #home h1 { font-size: 46px; }
+  #radar { display: block; position: fixed; left: 10px; right: 10px; width: calc(100% - 20px); top: calc(env(safe-area-inset-top) + 134px); height: 58px; border-radius: 10px; background: #0008; }
+  #wind { top: calc(env(safe-area-inset-top) + 198px); }
+  #panel { left: 8px; right: 8px; transform: none; bottom: calc(70px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 8px; }
+  .fr { grid-column: 1 / -1; justify-content: space-between; } .mv span { display: none; } #arms button { flex: 1; padding: 3px 4px; font-size: 14px; } #arms { gap: 5px; } #fire { flex: 1; max-width: 190px; }
+  #toast { top: calc(env(safe-area-inset-top) + 240px); }
+}
+@media (max-height: 480px) and (min-width: 760px) { #panel { bottom: 46px; padding: 4px 10px; } #fire { min-height: 40px; } #wind { top: 44px; } }

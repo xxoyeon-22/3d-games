@@ -1,0 +1,5 @@
+#home h1 { font-size: clamp(58px, 6vw, 86px); }
+#stage canvas { cursor: crosshair; }
+#force { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(280px, 60vw); height: 14px; border-radius: 9px; overflow: hidden; background: var(--glass); border: 1px solid #fff4; pointer-events: none; }
+#force i { display: block; height: 100%; transform-origin: left; }
+@media (max-width: 759px) { #home h1 { font-size: 56px; } }
