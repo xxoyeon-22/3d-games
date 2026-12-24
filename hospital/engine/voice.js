@@ -1,0 +1,35 @@
+// 자막 글자를 그대로 소리 내는 작은 한국어 음성 합성기(성대 펄스 + 포먼트 공명). 전화기 너머 목소리로 쓴다
+const SR = 22050
+const VW = { a: [760, 1250, 2550], eo: [600, 1010, 2550], o: [430, 790, 2480], u: [350, 860, 2320], eu: [370, 1450, 2380], i: [290, 2250, 3000], e: [500, 1900, 2620] }
+const V = ['a', 'e', 'i>a', 'i>e', 'eo', 'e', 'i>eo', 'i>e', 'o', 'o>a', 'o>e', 'o>e', 'i>o', 'u', 'u>eo', 'u>e', 'u>i', 'i>u', 'eu', 'eu>i', 'i']
+const C0 = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', C1 = ['', 'ㄱ', 'ㄱ', 'ㄱ', 'ㄴ', 'ㄴ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㄱ', 'ㅁ', 'ㄹ', 'ㄹ', 'ㄹ', 'ㅂ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅂ', 'ㄷ', 'ㄷ', 'ㅇ', 'ㄷ', 'ㄷ', 'ㄱ', 'ㄷ', 'ㅂ', '']
+const LOC = { ㄱ: 1900, ㄲ: 1900, ㅋ: 1900, ㅇ: 1900, ㅂ: 850, ㅃ: 850, ㅍ: 850, ㅁ: 850 }
+const DIG = '영일이삼사오육칠팔구'
+export const VOICES = { man: { f0: 104, k: 1, r: 1, br: 0.1, wob: 0.012 }, me: { f0: 98, k: 0.98, r: 0.92, br: 0.16, wob: 0.015 }, nurse: { f0: 208, k: 1.14, r: 1.02, br: 0.16, wob: 0.012 }, child: { f0: 292, k: 1.3, r: 0.86, br: 0.2, wob: 0.016 }, boy: { f0: 268, k: 1.27, r: 0.95, br: 0.15, wob: 0.014 }, old: { f0: 176, k: 1.1, r: 0.82, br: 0.3, wob: 0.045 }, miner: { f0: 88, k: 0.96, r: 0.86, br: 0.35, wob: 0.03 }, dj: { f0: 112, k: 1, r: 0.96, br: 0.14, wob: 0.008 }, reporter: { f0: 214, k: 1.12, r: 1.16, br: 0.06, wob: 0.006 }, whisper: { f0: 0, k: 1.12, r: 0.9, br: 1, wob: 0 } }
+export function speak(text, vo = 'man') {
+  const v = VOICES[vo], F = [], dt = 0.005; let last = { F: [500, 1500, 2500] }; const words = text.replace(/\d/g, (d) => DIG[d]).split(/\s+/)
+  const seg = (ms, o) => { const n = Math.max(1, Math.round((ms * v.r === 0 ? ms : ms / v.r) / 5)); for (let i = 0; i < n; i++) { const t = (i + 1) / n, f = o.to ? o.F.map((a, j) => a + (o.to[j] - a) * Math.min(1, t * (o.sp ?? 1))) : o.F; F.push({ F: f, av: typeof o.av === 'function' ? o.av(t) : o.av ?? 0, ah: typeof o.ah === 'function' ? o.ah(t) : o.ah ?? 0, af: o.af ?? 0, fc: o.fc ?? 4000, p: o.p ?? 1 }) } }
+  const total = words.length; let voicedPrev = false
+  words.forEach((w, wi) => {
+    const syl = [...w].filter((c) => c >= '가' && c <= '힣'), end = /[.?!…]["”’)]?$/.test(w), ask = /\?/.test(w), dots = /…/.test(w), lead = /^…/.test(w); if (lead) { seg(380, { F: last.F }); voicedPrev = false }
+    syl.forEach((c, i) => {
+      const k = c.charCodeAt(0) - 0xac00, on = C0[Math.floor(k / 588)], vw = V[Math.floor((k % 588) / 28)].split('>'), co = C1[k % 28], A = VW[vw[0]], B = VW[vw[vw.length - 1]], fin = end && i === syl.length - 1; const decl = 1.1 - 0.22 * (wi + i / Math.max(1, syl.length)) / total; let p = decl * (i === 0 && syl.length > 1 ? 0.93 : 1.06 - 0.02 * i); if (fin) p *= ask ? 1.28 : 0.82; const loc = LOC[on] ?? 1700, st = [Math.min(A[0], 300), (A[1] + loc) / 2, A[2]]
+      const stop = (cl, asp, af, fc) => { if (voicedPrev && asp < 25 && cl < 50) seg(cl, { F: [220, loc, 2400], av: 0.22, p }); else seg(cl, { F: st }); seg(8, { F: st, af: af, fc, ah: 0.4, p }); if (asp) seg(asp, { F: st, to: A, ah: 0.55, p }) }
+      if ('ㄱㄷㅂ'.includes(on)) stop(38, 18, 0.35, loc * 1.25); else if ('ㅋㅌㅍ'.includes(on)) stop(62, 55, 0.6, loc * 1.3); else if ('ㄲㄸㅃ'.includes(on)) stop(95, 0, 0.4, loc * 1.3); else if (on === 'ㅈ') { seg(30, { F: st }); seg(38, { F: st, af: 0.45, fc: 3400, ah: 0.1 }) } else if (on === 'ㅊ') { seg(48, { F: st }); seg(80, { F: st, af: 0.6, fc: 3500, ah: 0.25 }) } else if (on === 'ㅉ') { seg(85, { F: st }); seg(28, { F: st, af: 0.6, fc: 3500 }) } else if (on === 'ㅅ') seg(82, { F: st, af: 0.5, fc: vw[0] === 'i' ? 3400 : 5200, ah: 0.18 }); else if (on === 'ㅆ') seg(110, { F: st, af: 0.75, fc: vw[0] === 'i' ? 3600 : 5600 }); else if (on === 'ㅎ') seg(58, { F: A, ah: 0.55, av: voicedPrev ? 0.2 : 0, p }); else if (on === 'ㄴ' || on === 'ㅁ') seg(56, { F: [250, on === 'ㅁ' ? 1000 : 1500, 2300], av: 0.36, p }); else if (on === 'ㄹ') { seg(16, { F: last.F, to: [360, 1400, 2300], av: 0.6, p }); seg(24, { F: [340, 1420, 2350], av: 0.35, p }) }
+      const d = (vw.length > 1 ? 128 : 100) * (fin ? (dots ? 2.3 : 1.65) : i === syl.length - 1 ? 1.2 : 1) * (0.92 + 0.16 * Math.random()); seg(on === 'ㅇ' || on === 'ㄹ' || on === 'ㄴ' || on === 'ㅁ' ? 26 : 30, { F: on === 'ㅇ' ? (voicedPrev ? last.F : A) : st, to: A, av: (t) => (voicedPrev && 'ㅇㄴㅁㄹ'.includes(on) ? 0.75 + 0.25 * t : 0.3 + 0.7 * t), p }); seg(d, { F: A, to: B, sp: vw.length > 1 ? 2 : 1, av: (t) => (fin ? 1 - 0.75 * t * t : 1 - 0.12 * t), ah: fin && dots ? (t) => 0.12 * t : 0, p: p })
+      if (co === 'ㄴ' || co === 'ㅁ' || co === 'ㅇ') { const n = [270, co === 'ㅁ' ? 950 : co === 'ㄴ' ? 1550 : 1950, 2350]; seg(22, { F: B, to: [n[0] + 120, (B[1] + n[1]) / 2, n[2]], av: 0.8, p }); seg(fin ? 110 : 62, { F: n, av: (t) => 0.42 * (fin ? 1 - t * 0.8 : 1), p }); voicedPrev = true } else if (co === 'ㄹ') { seg(20, { F: B, to: [380, 1500, 2700], av: 0.8, p }); seg(fin ? 85 : 52, { F: [360, 1450, 2750], av: 0.45, p }); voicedPrev = true } else if (co) { seg(24, { F: B, to: [B[0] * 0.6, (B[1] + (LOC[co] ?? 1700)) / 2, B[2]], av: (t) => 1 - t, p }); seg(58, { F: B }); voicedPrev = false } else voicedPrev = true
+      last = { F: B }
+    })
+    if (dots) seg(430, { F: last.F }); else if (end) seg(330, { F: last.F }); else if (/,$/.test(w)) seg(190, { F: last.F }); else if (Math.random() < 0.25) seg(35, { F: last.F }); if (end || /[,…]$/.test(w)) voicedPrev = false
+  })
+  // 프레임 → 소리
+  const hop = Math.round(SR * dt), out = new Float32Array(F.length * hop + 2000), S = [0, 1, 2, 3].map(() => [0, 0]), N = [0, 0, 0, 0]; let ph = 0, o = 0, pg = 0, jit = 0, a = { av: 0, ah: 0, af: 0, p: 1, F: F[0]?.F ?? [500, 1500, 2500] }, nz = 0; const bw = [75, 105, 160, 250]
+  for (const f of F) {
+    const co = []; for (let j = 0; j < 4; j++) { const fr = Math.min(SR * 0.46, (j < 3 ? a.F[j] + (f.F[j] - a.F[j]) * 0.45 : 3600) * v.k), r = Math.exp(-Math.PI * bw[j] * (1 + v.br) / SR), b1 = 2 * r * Math.cos(2 * Math.PI * fr / SR), b2 = -r * r; co.push([1 - b1 - b2, b1, b2]) } const aF = a.F.map((q, j) => q + (f.F[j] - q) * 0.45)
+    const wf = Math.exp(-Math.PI * 900 / SR), wb = 2 * wf * Math.cos(2 * Math.PI * Math.min(f.fc, SR * 0.45) / SR); jit = jit * 0.8 + (Math.random() - 0.5) * v.wob
+    for (let i = 0; i < hop; i++) { const q = i / hop, av = a.av + (f.av - a.av) * q, ah = a.ah + (f.ah - a.ah) * q, af = a.af + (f.af - a.af) * q, p = a.p + (f.p - a.p) * q; let g = 0, op = 0; if (v.f0) { ph += v.f0 * p * (1 + jit) / SR; if (ph >= 1) ph -= 1; const u = ph < 0.4 ? 0.5 * (1 - Math.cos(Math.PI * ph / 0.4)) : ph < 0.58 ? Math.cos(Math.PI * (ph - 0.4) / 0.36) : 0; op = ph < 0.58 ? 1 : 0.35; g = (u - pg) * 7; pg = u } const n = Math.random() * 2 - 1; nz = nz * 0.5 + n * 0.5
+      let x = g * (v.f0 ? av : 0) + nz * (ah * 0.55 + av * v.br * 0.32 * (v.f0 ? op : 1.4)); for (let j = 0; j < 4; j++) { const s = S[j], y = co[j][0] * x + co[j][1] * s[0] + co[j][2] * s[1]; s[1] = s[0]; s[0] = y; x = y } const fr = n * af * 0.13 + wb * N[0] - wf * wf * N[1]; N[1] = N[0]; N[0] = fr; out[o++] = x * 0.5 + (fr - N[3]) * 0.35; N[3] = N[1] }
+    a = { av: f.av, ah: f.ah, af: f.af, p: f.p, F: aF }
+  }
+  let pk = 0; for (const x of out) pk = Math.max(pk, Math.abs(x)); if (pk) for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] / pk * 1.6) * 0.8; return { data: out, sr: SR }
+}
