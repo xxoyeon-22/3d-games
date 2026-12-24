@@ -1,5 +1,5 @@
 import { Renderer, TIERS } from './engine/render.js'
-import { World } from './engine/world.js'
+import { World, LIM } from './engine/world.js'
 import { Player } from './engine/player.js'
 import { Person } from './engine/people.js'
 import { Audio } from './engine/audio.js'
@@ -26,13 +26,16 @@ const go = async (n, b = 0, o = {}) => { A.start(); apply(); if (touch) document
 const has = () => g.save_.night
 function home() {
   state = 'title'; paused = false; g.cut(); ui.show(false); g.lock(true); document.exitPointerLock?.(); scene(); const s = g.save_, ends = Object.keys(s.ends ?? {}).length
-  menu(0, h('h1', {}, '이상 없음'), h('p', {}, '문 닫은 병원에서 보내는 일곱 밤'), has() ? li('이어하기', ORDER[s.night] + (s.truth ? ' · 눈을 뜨고' : ''), () => go(s.night, s.beat ?? 0, { truth: s.truth })) : null, li(has() ? '처음부터' : '시작', has() ? null : '약 90분. 헤드폰을 쓰고, 불을 끄고', () => (has() && !s.cleared ? menu(1, h('h2', {}, '처음부터 시작할까요?'), h('p', { class: 'note' }, '지금까지의 진행은 지워져요.'), li('처음부터', null, () => { fresh(); go(1) }), li('돌아가기', null, home)) : (fresh(), go(1)))), s.cleared ? li('날짜 고르기', `본 결말 ${ends} / 3`, days) : null, li('설정', null, () => settings(home)), h('p', { class: 'note' }, touch ? '왼쪽을 끌어 걷고, 오른쪽을 끌어 둘러봅니다.' : 'WASD 걷기 · 마우스 보기 · E 또는 클릭으로 만지기', h('br'), '중환자와 죽음을 다룹니다. 갑자기 큰 소리가 나는 장면은 거의 없지만, 마음이 힘든 날에는 다음에 해 주세요.'))
+  menu(0, h('h1', {}, '이상 없음'), h('p', {}, '문 닫은 병원에서 보내는 일곱 밤'), has() ? li('이어하기', ORDER[s.night] + (s.truth ? ' · 눈을 뜨고' : ''), () => go(s.night, s.beat ?? 0, { truth: s.truth })) : null, li(has() ? '처음부터' : '시작', has() ? null : '약 90분. 헤드폰을 쓰고, 불을 끄고', () => (has() && !s.cleared ? menu(1, h('h2', {}, '처음부터 시작할까요?'), h('p', { class: 'note' }, '지금까지의 진행은 지워져요.'), li('처음부터', null, () => { fresh(); go(1) }), li('돌아가기', null, home)) : tune(() => { fresh(); go(1) }))), s.cleared ? li('날짜 고르기', `본 결말 ${ends} / 3`, days) : null, li('설정', null, () => settings(home)), h('p', { class: 'note' }, touch ? '왼쪽을 끌어 걷고, 오른쪽을 끌어 둘러봅니다.' : 'WASD 걷기 · 마우스 보기 · E 또는 클릭으로 만지기', h('br'), '중환자와 죽음을 다룹니다. 갑자기 큰 소리가 나는 장면은 거의 없지만, 마음이 힘든 날에는 다음에 해 주세요.'))
 }
 const fresh = () => { g.docs.clear(); g.write({ night: 1, beat: 0, flags: {}, keep: {}, docs: [] }) }
 const days = () => menu(1, h('h2', {}, '날짜 고르기'), ...[1, 2, 3, 4, 5, 6, 7].map((n) => li(ORDER[n], null, () => go(n, 0))), li('눈을 뜨고 다시', '처음부터. 이번에는 전부 보입니다', () => { fresh(); go(1, 0, { truth: true }) }), li('마지막 선택으로', '여섯째 밤, 2층 수술실', () => go(6, 3)), li('돌아가기', null, home))
+const range = (k, t, a, b) => { const i = h('input', { type: 'range', min: a, max: b, step: 0.05, value: S[k], 'aria-label': t }); i.oninput = () => { S[k] = +i.value; apply() }; return h('div', { class: 'row' }, t, i) }
+/** 처음 한 번, 뒤에 보이는 복도로 화면 밝기를 맞춘다 */
+const tune = (then) => { if (S.tuned) return then(); W.light('c3', 0.32, 0); menu(0, h('h2', {}, '밝기'), h('p', { class: 'ask' }, '복도 끝의 문이 겨우 보일 만큼 맞춰 주세요.'), range('bright', '밝기', 0.6, 2.2), li('이대로 시작', '나중에 설정에서 바꿀 수 있어요', () => { S.tuned = 1; apply(); then() })) }
 function settings(back) {
-  const range = (k, t, a, b) => { const i = h('input', { type: 'range', min: a, max: b, step: 0.05, value: S[k], 'aria-label': t }); i.oninput = () => { S[k] = +i.value; apply() }; return h('div', { class: 'row' }, t, i) }, seg = (k, t, o) => { const bs = o.map(([v, n]) => { const b = h('button', { onclick: () => { S[k] = v; apply(); bs.forEach((x, i) => x.classList.toggle('on', o[i][0] === v)) } }, n); if (S[k] === v) b.className = 'on'; return b }); return h('div', { class: 'row' }, t, h('div', { class: 'seg' }, ...bs)) }
-  menu(1, h('h2', {}, '설정'), seg('tier', '화질', [['auto', '자동'], ...Object.entries(TIERS).map(([k, v]) => [k, v.name])]), range('bright', '밝기', 0.6, 1.8), range('sens', touch ? '시점 감도' : '마우스 감도', 0.3, 2.5), range('music', '음악', 0, 1), range('voice', '목소리', 0, 1), seg('text', '글자 크기', [[0.9, '작게'], [1, '보통'], [1.2, '크게'], [1.4, '아주 크게']]), seg('shake', '화면 흔들림', [[1, '켬'], [0, '끔']]), li('돌아가기', null, back))
+  const seg = (k, t, o) => { const bs = o.map(([v, n]) => { const b = h('button', { onclick: () => { S[k] = v; apply(); bs.forEach((x, i) => x.classList.toggle('on', o[i][0] === v)) } }, n); if (S[k] === v) b.className = 'on'; return b }); return h('div', { class: 'row' }, t, h('div', { class: 'seg' }, ...bs)) }
+  menu(1, h('h2', {}, '설정'), seg('tier', '화질', [['auto', '자동'], ...Object.entries(TIERS).map(([k, v]) => [k, v.name])]), range('bright', '밝기', 0.6, 2.2), range('sens', touch ? '시점 감도' : '마우스 감도', 0.3, 2.5), range('music', '음악', 0, 1), range('voice', '목소리', 0, 1), seg('text', '글자 크기', [[0.9, '작게'], [1, '보통'], [1.2, '크게'], [1.4, '아주 크게']]), seg('shake', '화면 흔들림', [[1, '켬'], [0, '끔']]), li('돌아가기', null, back))
 }
 function pause() {
   if (state !== 'play' || paused || g.modal || ui.menu.classList.contains('on')) return; paused = true; P.reset?.(); document.exitPointerLock?.(); A.c?.suspend()
@@ -62,17 +65,18 @@ let tap = 0; P.act = (t) => { g.skipSay = true; if (t === 1 && P.hot && !P.hot.h
 const hold = (b, on, off) => { b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture?.(e.pointerId); on(e) }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => off?.()) }
 hold(ui.pA, () => { g.skipSay = true; P.press(1) }, () => P.press(0)); hold(ui.pL, () => P.flip()); hold(ui.pC, () => { P.toggleCrouch(); ui.pC.classList.toggle('on', P.crouch) }); hold(ui.pR, () => { P.runBtn = g.hidden ? true : !P.runBtn; ui.pR.classList.toggle('on', P.runBtn) }, () => { if (g.hidden) { P.runBtn = false; ui.pR.classList.remove('on') } })
 // ---------- 첫 화면 배경 ----------
-const scene = () => { g.base(1); g.night = 0; R.u.uDecay.value = 1; W.light('307', 0, 0); W.door('305', true, true); W.light('305', 0, 0.8); P.torch.on = false; W.show(3); for (const p of Object.values(g.people)) p.gone(); g.her.leave(true); if (A.c) { A.score('m_box', 0.4, 3); A.vents = {} } }
-const titleCam = (t) => { P.on = false; P.p.set(22 + Math.sin(t * 0.045) * 1.6, 11.4, 1.55); P.yaw = -Math.PI / 2 + Math.sin(t * 0.07) * 0.05; P.pitch = 0.01; g.fadeV = Math.min(1, g.fadeV + 0.006) }
+const scene = () => { g.base(1); g.night = 0; R.u.uDecay.value = 1; W.light('307', 0, 0); W.door('305', true, true); W.light('305', 0, 1); W.light('c3', 0.34, 0, 'bad'); P.torch.on = false; W.show(3); for (const p of Object.values(g.people)) p.gone(); g.her.leave(true); if (A.c) { A.score('m_box', 0.4, 3); A.vents = {} } }
+const titleCam = (t, dt) => { P.on = false; P.p.set(22 + Math.sin(t * 0.045) * 1.6, 11.4, 1.55); P.yaw = -Math.PI / 2 + Math.sin(t * 0.07) * 0.04 + (innerWidth > innerHeight ? 0.3 : 0); P.pitch = 0.01; g.fadeV = Math.min(1, g.fadeV + dt * 0.4) }
 // ---------- 돌리기 ----------
 let last = performance.now(), acc = 0, n = 0, slow = 0
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (state === 'load' || window.__stop) return; const dt = Math.min(0.05, raw); if (!paused) step(dt); if (!paused || n % 6 === 0) draw(dt); n++
   acc += raw; if (n % 45 === 0 && !paused) { const f = 45 / acc; acc = 0; if (f < 33 && R.scale > 0.55) { if (++slow > 1) { R.scale = Math.max(0.55, R.scale - 0.1); R.resize(); slow = 0 } } else if (f > 55 && R.scale < 1 && ++slow < -99) slow = 0; else if (f > 50) slow = Math.max(0, slow - 0.5) }
 }
-function step(dt) { if (state === 'title') titleCam(g.t); if (tap && !--tap) P.press(0); g.tick(dt); const c = R.cam.position, f = P.dir; A.tick(dt, { l: P.level(), x: c.x, y: c.y, z: c.z, f }) }
+function step(dt) { if (state === 'title') titleCam(g.t, dt); if (tap && !--tap) P.press(0); g.tick(dt); const c = R.cam.position, f = P.dir; A.tick(dt, { l: P.level(), x: c.x, y: c.y, z: c.z, f }) }
 const draw = (dt) => { R.dt = dt; if (!P.shakeK) P.shake = 0; const T = P.torch; R.draw({ on: T.on, p: T.p, t: T.t, k: T.k * (T.f ?? 1) }) }
 g.onEnd = () => home()
+{ const t = S.tier === 'auto' ? autoTier() : S.tier; if (touch || t === 'low') { LIM.lm = 1024; LIM.tex = t === 'low' ? 1024 : 2048 } }
 try { let k = 0; const bar = load.querySelector('b'); await W.load(() => { bar.style.width = (++k / (W.total ?? 60)) * 100 + '%' }); g.docs = new Set(g.save_.docs ?? []); await g.hand.load(); await document.fonts?.load('20px Myeongjo', '이상 없음').catch(() => {}) } catch (e) { console.error(e); fail('파일을 다 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'); throw e }
 load.style.opacity = 0; setTimeout(() => load.remove(), 1300); home()
 if (q.has('dev')) window.__h = { R, W, P, A, g, ui, Person, go, home, step, draw, ppl: [], ready: 1, frame(dt = 0.016) { g.tick(dt); this.ppl.forEach((p) => p.tick(dt)); draw(dt) } }

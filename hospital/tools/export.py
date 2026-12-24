@@ -15,7 +15,13 @@ def edge(q, n):
     return q
 def smooth(px, l, size):
     """면 안에서만 뭉갠다"""
-    lm, d, _ = Y.lightmap(l, 2048); k = size / 2048; px = denoise(px).astype(float); out = px.copy()
+    lm, d, _ = Y.lightmap(l, 2048); k = size / 2048; pre = px.copy(); R = [tuple(int(round(t * k)) for t in (x, y, x + w, y + h)) for x, y, w, h, _ in lm.values()]
+    # 면마다 따로, 가장자리를 거울처럼 늘려서 지운다. 옆 면의 빛이 번지지 않는다
+    for a, b, c, e in R:
+        q = edge(px[b:e, a:c], max(1, round(2 * k)))
+        if min(q.shape[:2]) < 6: pre[b:e, a:c] = q; continue
+        n = min(24, min(q.shape[:2]) - 1); pre[b:e, a:c] = denoise(np.pad(q, ((n, n), (n, n), (0, 0)), 'reflect'))[n:-n, n:-n]
+    px = pre.astype(float); out = px.copy()
     for x, y, w, h, _ in lm.values():
         a, b, c, e = int(round(x * k)), int(round(y * k)), int(round((x + w) * k)), int(round((y + h) * k)); q = px[b:e, a:c]
         if min(q.shape[:2]) < 2: continue
@@ -32,7 +38,7 @@ def main():
         for S in 'ABCD':
             fn = f'{SRC}/{l}{S}.npz'
             if not os.path.exists(fn): continue
-            z = np.load(fn); st.append(S); lm = z['lm'].astype(float); size = lm.shape[0]; print(l, S, size, 'max', round(float(np.percentile(lm, 99.9)), 2), 'med', round(float(np.median(lm)), 4)); im = Image.fromarray(enc(smooth(lm, l, size), SC[S])); im.save(f'{OUT}/lm{l}{S}.webp', quality=88, method=6)
+            z = np.load(fn); st.append(S); lm = z['lm'].astype(float); size = lm.shape[0]; print(l, S, size, 'max', round(float(np.percentile(lm, 99.9)), 2), 'med', round(float(np.median(lm)), 4)); im = Image.fromarray(enc(smooth(lm, l, size), SC[S])); im.save(f'{OUT}/lm{l}{S}.webp', quality=96, method=6)
             arr['v' + S] = np.c_[enc(z['vl'].astype(float), SC[S]), np.zeros(len(pv), 'u1')]; arr['b' + S] = enc(z['pl'].astype(float), SC[S]); arr['bp'] = z['pr']
         man['states'].append(st); pack(f'L{l}', dict(ap=[o, s], pp=[o2, s2], groups=groups, rooms=rg), arr)
     ks, arr = {}, {}

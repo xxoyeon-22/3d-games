@@ -12,7 +12,10 @@ export async function binz(name) {
   return h
 }
 const TL = new THREE.TextureLoader()
-export const texture = (name, o = {}) => TL.loadAsync(base + name).then((t) => { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 4; t.flipY = o.flip ?? true; if (o.nomip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter } return t })
+/** 기기에 맞춘 그림 크기. 휴대폰에서는 메모리를 아낀다 */
+export const LIM = { tex: 4096, lm: 4096 }
+const small = async (name, max, flip) => { const b = await (await fetch(base + name)).blob(), q = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, a = await createImageBitmap(b, q), k = max / Math.max(a.width, a.height); const c = await createImageBitmap(a, { ...q, ...(flip ? { imageOrientation: 'flipY' } : {}), ...(k < 1 ? { resizeWidth: Math.round(a.width * k), resizeHeight: Math.round(a.height * k), resizeQuality: 'high' } : {}) }); a.close(); const t = new THREE.Texture(c); t.needsUpdate = true; t.onUpdate = () => { c.close(); t.onUpdate = null }; return t }
+export const texture = (name, o = {}) => { const max = name.startsWith('lm') ? LIM.lm : name.startsWith('tex/') ? LIM.tex : 4096, go = () => TL.loadAsync(base + name); return (max < 4096 && self.createImageBitmap ? small(name, max, o.flip ?? true).catch(go) : go()).then((t) => { t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 4; t.flipY = o.flip ?? true; if (o.nomip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter } return t }) }
 const OLDNEW = { paint: 1, tile: 1, floor: 1, mosaic: 1, ceil: 1, conc: 0, cfloor: 0 }
 const at = (g, k, arr, n, norm) => g.setAttribute(k, new THREE.BufferAttribute(arr, n, norm))
 export class World {
@@ -37,7 +40,7 @@ export class World {
     for (const [r, st, c] of b.rooms) { const q = new THREE.BufferGeometry(); for (const k in p.attributes) q.setAttribute(k, p.attributes[k]); q.setIndex(new THREE.BufferAttribute(a.pi.subarray(st, st + c), 1)); const bx = new THREE.Box3(), e = new V3(); for (let i = st; i < st + c; i += 3) bx.expandByPoint(e.set(a.pp[a.pi[i] * 4] / 65535, a.pp[a.pi[i] * 4 + 1] / 65535, a.pp[a.pi[i] * 4 + 2] / 65535)); q.boundingBox = bx; q.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); q.boundingSphere.radius += 0.01; const m = new THREE.Mesh(q, this.propMat); m.userData.room = r; PG.add(m); parts.push(m) }
     // 빛 표본
     a.bp ??= new Float32Array(3); const n = a.bp.length / 3, pr = { p: a.bp, n, s: {} }; for (const s of 'ABCD') { const q = new Float32Array(n * 18), src = a['b' + s]; if (src) for (let i = 0; i < q.length; i++) q[i] = (src[i] / 255) ** 2 * this.M.scale[s]; pr.s[s] = q } pr.r = Array.from({ length: n }, (_, i) => this.roomAt(l, a.bp[i * 3], a.bp[i * 3 + 2])?.i ?? 0)
-    this.L[l] = { G, parts, pr, doors: [], dyn: [], lit: a.vD ? 1 : 0 }; this.decals(l, G); this.windows(l, G); this.root.add(G)
+    this.L[l] = { G, parts, pr, doors: [], dyn: [], lit: a.vD ? 1 : 0 }; this.decals(l, G); this.windows(l, G); this.cores(l); this.root.add(G)
   }
   /** 새벽 라이트맵은 마지막 날에만 읽는다 */
   async dawn() { await Promise.all(this.M.states.map(async (s, l) => { if (s.includes('D')) this.lmD[l].value = await texture(`lm${l}D.webp`, { flip: false, clamp: true, nomip: true, aniso: 1 }) })) }
@@ -75,6 +78,11 @@ export class World {
   }
   door(id, open, now) { const d = this.doors[id]; if (!d) return; d.to = open === true ? 1 : open === false ? 0 : open; if (now) { d.k = d.to; this.poseDoor(d) } return d }
   poseDoor(d) { const s = d.k * d.k * (3 - 2 * d.k); if (d.kind === 'slide') d.pivot.position.x = s * d.w * 0.92 * (d.dir ?? -1); else d.pivot.rotation.y = s * 1.75 * (d.side === 's' ? -1 : 1) }
+  /** 벽 속의 검은 심. 벽과 천장 틈으로 옆방 빛이 새거나, 바닥에 옆방이 비치는 것을 막는다. 창이 있는 벽은 바닥 아래만 */
+  cores(l) {
+    const B = this.walls(l), W = this.M.wins.filter((w) => w.l === l), m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x010101 }), B.length), M = new THREE.Matrix4(), y0 = l * this.M.H - 0.34
+    B.forEach(([x, z, hx, hz], i) => { const zs = hz < 0.1, h = W.some((w) => ('ns'.includes(w.side) === zs) && Math.abs(w.at - (zs ? z : x)) < 0.4 && Math.abs(w.c - (zs ? x : z)) < (zs ? hx : hz)) ? 0.34 : 0.34 + 2.95; m.setMatrixAt(i, M.makeScale(zs ? hx * 2 : 0.09, h, zs ? 0.09 : hz * 2).setPosition(x, y0 + h / 2, z)) }); m.layers.set(1); m.frustumCulled = false; this.L[l].G.add(m)
+  }
   walls(l) {
     const o = []; for (const r of this.M.rooms) { if (r.l !== l) continue; const [x0, z0, x1, z1] = r.r, cut = (side, at, a, b) => { const c = []; for (const d of this.M.doors) if (d.l === l) { if (d.side === 'e' ? side === 'x' && at === 50 && a < 1.4 && b > 1.4 : side === 'z' && at === d.z && d.x > a && d.x < b) c.push([(d.side === 'e' ? 1.4 : d.x) - d.w / 2, (d.side === 'e' ? 1.4 : d.x) + d.w / 2]) } for (const [id, , p, q] of this.M.open) if (side === 'z' && this.rooms[id].l === l && at === 2.8 && (r.id === id || r.id === 'c' + l)) c.push([p, q]); c.sort((p, q) => p[0] - q[0]); let x = a; for (const [p, q] of [...c, [b, b]]) { if (p > x + 0.01) o.push(side === 'z' ? [(x + p) / 2, at, (p - x) / 2, 0.09, 0, 3] : [at, (x + p) / 2, 0.09, (p - x) / 2, 0, 3]); x = Math.max(x, q) } }; cut('z', z0, x0, x1); cut('z', z1, x0, x1); cut('x', x0, z0, z1); cut('x', x1, z0, z1) } return o
   }

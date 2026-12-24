@@ -1,4 +1,4 @@
-"""표지판, 벽보, 그림, 분필 자국을 한 장에 그린다. decals.py <나눔글꼴 폴더>"""
+"""표지판, 벽보, 그림, 분필 자국을 한 장에 그린다. decals.py <나눔글꼴 폴더> <decals.json>"""
 import numpy as np, json, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import layout as Y
@@ -96,4 +96,4 @@ def pack_(W=2048):
     H = y + rh; A = Image.new('RGBA', (W, H), (128, 124, 112, 0))
     for n, (x, y) in pos.items(): im = IT[n]; im2 = im if im.getextrema()[3][0] < 255 else im; A.paste(im2, (x, y))
     return A, {n: [x / W, y / H, IT[n].size[0] / W, IT[n].size[1] / H, IT[n].size[1] / IT[n].size[0]] for n, (x, y) in pos.items()}
-A, uv = pack_(); print(A.size, len(uv)); A.save(f'{OUT}/decals.webp', quality=86, method=6); json.dump(dict(uv={k: [round(v, 5) for v in q] for k, q in uv.items()}, place=PL), open(sys.argv[1], 'w'), ensure_ascii=False); A.convert('RGB').save('/home/user/work/dec.jpg')
+A, uv = pack_(); print(A.size, len(uv)); A.save(f'{OUT}/decals.webp', quality=86, method=6); json.dump(dict(uv={k: [round(v, 5) for v in q] for k, q in uv.items()}, place=PL), open(sys.argv[2], 'w'), ensure_ascii=False); A.convert('RGB').save('/home/user/work/dec.jpg')
