@@ -78,7 +78,7 @@ export class Game {
   think_her(t, o = {}) { return this.say('nurse', t, { at: this.her.pos(), vol: 0.75, ...o }) }
   /** 거울에만 비치는 내 몸 */
   async me(on) { if (!on) { if (this.meP) this.meP.on = false; this.meP?.gone(); return } const p = (this.meP ??= await Person.load(this.R, this.W, 'man')); if (!p.tor) { p.tor = p.hold('torch'); p.layer(2) } p.on = true; p.base = () => ({ ...TORCH, uarmR: [-30, 0.6, 34.9], larmR: [-12, -7.8, 3.1], head: [-this.P.pitch * 40, 0, 0] }); const q = this.P.p; p.at(this.P.level(), q.x, q.z, this.P.yaw / D + 180) }
-  async next(n) { if (this.replay && this.replay === n) { this.replay = 0 } if (n < 7) { this.write({ night: n + 1, beat: 0, flags: {} }); await this.start(n + 1, 0) } }
+  async next(n) { if (this.replay && this.replay === n) { this.replay = 0 } if (n < 7) { const keep = n === 6 ? { ...this.save_.keep, six: this.flags.six ?? 0 } : this.save_.keep ?? {}; this.write({ night: n + 1, beat: 0, flags: {}, keep }); await this.start(n + 1, 0) } }
   /** 그가 든 손전등으로 장면을 비춘다. aim이 있으면 그쪽을 본다 */
   /** 마주 보는 손전등: 눈부심과, 내 몸에 튕겨 상대를 어렴풋이 비추는 빛 */
   glare() {

@@ -3,7 +3,8 @@ import { THREE } from './render.js'
 import { frag } from './shader.js'
 const V3 = THREE.Vector3, U = './../hospital-data/'
 const TY = { f2: Uint16Array, f4: Float32Array, u1: Uint8Array, i1: Int8Array, u2: Uint16Array, u4: Uint32Array }
-export const base = new URL(import.meta.env.BASE_URL.startsWith('.') ? '../hospital/' : import.meta.env.BASE_URL + 'hospital/', location.href).href
+const B = import.meta.env?.BASE_URL ?? './'
+export const base = new URL(B.startsWith('.') ? '../hospital/' : B + 'hospital/', globalThis.location?.href ?? 'http://localhost/hospital/').href
 export async function binz(name) {
   const r = await fetch(base + name); if (!r.ok) throw new Error(name + ' ' + r.status)
   let buf = await r.arrayBuffer(); if (new Uint8Array(buf, 0, 2)[0] === 0x1f) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
