@@ -42,3 +42,11 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #load{position:fixed;inset:0;background:#000;display:grid;place-items:center;z-index:9;transition:opacity 1.2s}#load div{text-align:center;font:17px Myeongjo;color:var(--dim);letter-spacing:.1em}#load i{display:block;width:min(260px,60vw);height:1px;background:#ffffff1f;margin:22px auto 0}#load i b{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
 @media (max-height:480px){#menu h1{font-size:46px}#menu h1+p{margin-bottom:12px}.li{padding:6px 0;font-size:17px}.note{margin-top:12px;font-size:11.5px}#sub{font-size:calc(17px*var(--k));bottom:22px}.jamo button,.jamo span{height:34px;font-size:19px}#panel p{margin-bottom:8px}#panel .out{font-size:28px;margin:0}}
 @media (orientation:portrait){#menu{background:linear-gradient(#0000,#000c 60%);place-items:end start}#sub{bottom:300px}.touch #breath{bottom:44%}}
+
+/* 영화 화면 띠 */
+#bars { position: fixed; inset: 0; pointer-events: none; z-index: 1 }
+#bars::before, #bars::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .9s cubic-bezier(.4, 0, .2, 1) }
+#bars::before { top: 0 } #bars::after { bottom: 0 }
+#bars.on::before, #bars.on::after { height: max(0px, calc((100vh - 100vw / 2.35) / 2)) }
+@media (orientation: portrait) { #bars.on::before, #bars.on::after { height: 9vh } }
+#bars.on ~ #hud #dot, #bars.on ~ #hud #act, #bars.on ~ #hud #goal, #bars.on ~ #hud #pads, #bars.on ~ #hud #top { opacity: 0 !important }

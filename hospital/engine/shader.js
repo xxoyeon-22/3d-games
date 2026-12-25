@@ -158,7 +158,7 @@ export const depthFrag = /* glsl */`void main() { gl_FragColor = vec4(1.); }`
 /** 창밖: 비 내리는 산골. 유리에 맺힌 물방울까지 한 면에서 그린다 */
 export const glassVert = /* glsl */`varying vec3 vP; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`
 export const glassFrag = common + light + /* glsl */`
-varying vec3 vP; varying vec2 vUv; uniform float uRain, uFlash, uDawn; uniform vec3 uGN;
+varying vec3 vP; varying vec2 vUv; uniform float uRain, uFlash, uDawn, uOver; uniform vec3 uGN;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
 float fb(vec2 p) { return ns(p) * .5 + ns(p * 2.1 + 3.) * .27 + ns(p * 4.3 + 7.) * .15 + ns(p * 8.7) * .08; }
@@ -167,7 +167,7 @@ void main() {
   // 흘러내리는 물방울
   vec2 off = vec2(0.); float wet = 0.; for (int i = 0; i < 2; i++) { float s = i == 0 ? 9. : 17.; vec2 p = g * vec2(s, s * .55); float cx = floor(p.x), sp = .05 + h2(vec2(cx, 3.)) * .22; p.y += uTime * sp * uRain + h2(vec2(cx, 9.)) * 9.; vec2 id = vec2(cx, floor(p.y)), f = fract(p) - .5; f.x += (h2(id) - .5) * .6; float r = .1 + .16 * h2(id + 5.), q = smoothstep(r, r * .3, length(f * vec2(1., .7))); float tr = smoothstep(.05, 0., abs(f.x)) * step(0., f.y) * (.5 - f.y) * .8; off += f * q * 1.6 + vec2(f.x, 0.) * tr; wet += q + tr * .5; }
   d = normalize(d + vec3(off.x, off.y, off.x) * -.5); float az = atan(d.z, d.x), el = d.y / max(length(d.xz), .001);
-  vec3 sky = mix(vec3(.052, .072, .098), vec3(.022, .032, .05), clamp(el * 1.6, 0., 1.)); vec3 dw = mix(vec3(1.25, .72, .42), vec3(.34, .46, .62), clamp(el * 2.2 + .12, 0., 1.)); dw = mix(vec3(.42, .5, .58), dw, smoothstep(-.5, 1., d.x)); sky = mix(sky, dw * 2.6, uDawn);
+  vec3 sky = mix(vec3(.052, .072, .098), vec3(.022, .032, .05), clamp(el * 1.6, 0., 1.)); vec3 dw = mix(vec3(1.25, .72, .42), vec3(.34, .46, .62), clamp(el * 2.2 + .12, 0., 1.)); dw = mix(vec3(.42, .5, .58), dw, smoothstep(-.5, 1., d.x)); dw = mix(dw, vec3(.4, .45, .49) * (1.1 - clamp(el, 0., 1.) * .5), uOver); sky = mix(sky, dw * 2.6, uDawn);
   float cl = fb(vec2(az * 3. + uTime * .01, el * 5. - uTime * .004)); sky *= .55 + cl; sky += vec3(.5, .62, .9) * uFlash * (.25 + cl * cl * 2.2);
   for (int i = 0; i < 3; i++) { float k = float(i), hh = .16 - k * .075 + .12 * fb(vec2(az * (2. + k * 1.7) + k * 9., 1.)) + (i == 2 ? .035 * ns(vec2(az * 60., 2.)) : 0.) - .05; float mist = .5 + .5 * fb(vec2(az * 2. - uTime * .012, k)); vec3 mc = mix(mix(sky * (.62 - k * .2), vec3(.02, .03, .035) * (.25 + uFlash * 2.), .5) * mist, mix(vec3(.62, .72, .8), vec3(.1, .15, .15), .3 + k * .28) * (.8 + .4 * mist), uDawn); sky = mix(sky, mc, smoothstep(.006, -.006, el - hh)); }
   float rn = 0.; for (int i = 0; i < 3; i++) { float s = 40. + float(i) * 34.; vec2 p = vec2(az * s, el * s * .12 + uTime * (3.4 + float(i))); rn += step(.93, h2(floor(p))) * smoothstep(.5, .1, abs(fract(p.x) - .5)); } sky += rn * uRain * (vec3(.026, .034, .044) + uDawn * .02 + uFlash * .12);
