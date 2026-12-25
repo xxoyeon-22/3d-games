@@ -168,7 +168,7 @@ def main():
     if go('p307'): make('p307', human('female', AD(child=.86, baby=.14), fat=-.35, muscle=-.5), 'young_lightskinned_female_diffuse3', 'ponytail01', (28, 22, 22), [(C + 'female_casualsuit01', 'gownF', None)], sk_edit=pale(.55, (212, 206, 208), 1.02))
     J5 = C + 'male_casualsuit05'; shoe = [(C + 'shoes03', 'w_shoe', recolor(dif('shoes03'), (44, 40, 38), .7))]
     if go('face'): faces()
-    if go('seo'): make('seo', human('male', AD(young=.38, old=.62), h=-.05, fat=.05, muscle=-.2), 'middleage_lightskinned_male_diffuse', 'short01', (112, 110, 110), [(J5, 'seo_cloth', jacket((212, 216, 214), (96, 116, 142), (58, 58, 62)))] + shoe, sk_edit=pale(.1))
+    if go('seo'): make('seo', human('male', AD(young=.38, old=.62), h=-.05, fat=.05, muscle=-.2), 'middleage_lightskinned_male_diffuse', 'short01', (112, 110, 110), [(J5, 'seo_cloth', jacket((160, 164, 163), (96, 116, 142), (58, 58, 62)))] + shoe, sk_edit=pale(.1))
     if go('oh'): make('oh', human('male', AD(young=.62, old=.38), h=-.06, fat=.3, muscle=-.1), 'middleage_lightskinned_male_diffuse', 'short04', (40, 36, 34), [(J5, 'oh_cloth', jacket((104, 88, 66), (190, 186, 172), (62, 66, 80)))] + shoe, sk_edit=pale(.08, (206, 184, 164)))
     if go('w301'): make('w301', human('female', AD(young=.0, old=1.), h=-.6, fat=-.6, muscle=-.7), 'old_lightskinned_female_diffuse', 'bob02', (222, 220, 216), [(J5, 'w301_cloth', jacket((63, 36, 38), (216, 208, 196), (74, 70, 72)))] + shoe, sk_edit=pale(.2))
     if go('w302'): make('w302', human('male', AD(young=.1, old=.9), h=-.25, fat=-.3, muscle=.05), 'old_lightskinned_male_diffuse', 'short02', (190, 188, 186), [(J5, 'w302_cloth', jacket((36, 38, 34), (150, 146, 138), (60, 56, 52)))] + shoe, sk_edit=pale(.15))

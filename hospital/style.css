@@ -67,4 +67,4 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .ends { display: grid; gap: 2px; margin: 0 0 18px; max-width: 420px } .ends div { display: flex; gap: 14px; align-items: baseline; font: 19px/1.9 Myeongjo, serif; color: #6d706a } .ends small { font: 12px Gothic; width: 3.6em; color: var(--dim) } .ends .on { color: var(--ink) }
 .fact { font: 15.5px/1.9 Myeongjo, serif; color: #c9c6bc; max-width: 36em; margin: 0 0 20px } .fact b { display: block; font: 13px/2 Gothic; color: var(--sage); letter-spacing: .06em }
 
-.sheet.draw{padding:0;background:none;box-shadow:none;max-width:min(92vw,122vh)}.sheet.draw img{display:block;width:min(92vw,112vh,760px);height:auto;transform:rotate(-1.2deg);box-shadow:0 24px 80px #000c}
+#paper .sheet.draw{width:auto;max-height:none;overflow:visible;padding:0;background:none;box-shadow:none;transform:none;line-height:0}#paper .sheet.draw:before,#paper .sheet.draw:after{display:none}#paper .sheet.draw img{display:block;width:min(90vw,104vh,760px);height:auto;transform:rotate(-1.2deg);box-shadow:0 24px 80px #000c}
