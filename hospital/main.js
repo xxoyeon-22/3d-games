@@ -62,7 +62,7 @@ function book(tab = 0) {
       bs.forEach((b, k) => b.classList.toggle('on', k === i)); body.replaceChildren()
       if (i === 0) { const t = [...new Map(g.tasks.map((x) => [x.t, x])).values()], cur = g.goalText; body.append(h('div', { class: 'do' }, ...t.map((x) => (x.t === cur ? h('div', {}, '· ' + x.t) : h('div', {}, h('s', {}, '· ' + x.t))))), h('p', { class: 'note' }, S.diff === 'hard' ? '' : g.hint ?? '')) }
       if (i === 1) people(body)
-      if (i === 2) { const ids = Object.keys(DOCS).filter((k) => g.docs.has(k)); body.append(...(ids.length ? ids.map((k) => li(DOCS[k].title, label(STORY[g.index('N' + DOCS[k].n)], 1), () => { done(); setTimeout(() => ui.doc(g.docOf(k)), 60) })) : [h('p', { class: 'note' }, '아직 없다.')])) }
+      if (i === 2) { const ids = Object.keys(DOCS).filter((k) => g.docs.has(k)); body.append(...(ids.length ? ids.map((k) => li(DOCS[k].title, label(STORY[g.index(DOCS[k].chap ?? 'N' + DOCS[k].n)], 1), () => { done(); setTimeout(() => ui.doc(g.docOf(k)), 60) })) : [h('p', { class: 'note' }, '아직 없다.')])) }
       if (i === 3) { const c = h('canvas'); body.append(c); requestAnimationFrame(() => plan(c, P.level())) }
     }; setTimeout(() => show(tab)); return h('div', {}, h('div', { class: 'seg' }, ...bs), body, h('div', { class: 'foot' }, h('button', { class: 'close', onclick: done }, '덮는다'), h('button', { class: 'close', onclick: () => { done(); setTimeout(pause, 80) } }, '멈춤 · 설정')))
   })

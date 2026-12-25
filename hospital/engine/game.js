@@ -75,13 +75,15 @@ export class Game {
   gain(id) { if (this.K.found[id]) return 0; const n = worth(id, this.diff); this.K.found[id] = n; this.K.fuel += n; this.A.play('water', { vol: 0.35 }); this.ui.toast(`연료 ${n}칸 · 남은 연료 ${this.K.fuel}칸`); return n }
   /** 한 사람을 바라보며 이야기한다. 화면이 조금 좁아지고 뒤가 흐려진다 */
   async talkTo(p, fn, o = {}) {
-    const P = this.P, G = this.R.grade, f0 = P.fov ?? 68, h = p.b.head.getWorldPosition(new V3()); this.lock(true); this.focus = p; this.ui.bars.classList.add('on'); const lk = p.look; if (!p.shut) p.look = this.eyes_(); this.side(this.guard(P.face(h.x, h.y - 0.03, h.z, 0.9))); this.side(this.anim(1.1, (k) => { P.fov = f0 + ((o.fov ?? 47) - f0) * k; G.dof = (o.dof ?? 0.5) * k })); await this.wait(0.7); try { await fn() } finally { this.focus = null; this.ui.bars.classList.remove('on') } this.side(this.anim(0.8, (k) => { P.fov = (o.fov ?? 47) + (68 - (o.fov ?? 47)) * k; G.dof = (o.dof ?? 0.5) * (1 - k) })); if (!o.keep) p.look = lk; this.lock(false)
+    const P = this.P, G = this.R.grade, f0 = P.fov ?? 68, h = p.b.head.getWorldPosition(new V3()); this.lock(true); this.focus = p; this.ui.bars.classList.add('on'); const lk = p.look; if (!p.shut && !o.nolook) p.look = this.eyes_(); if (!p.bed && !o.fix) this.side(this.aimAt(p, P.eyeP())); this.side(this.guard(P.face(h.x, h.y - 0.03, h.z, 0.9))); this.side(this.anim(1.1, (k) => { P.fov = f0 + ((o.fov ?? 47) - f0) * k; G.dof = (o.dof ?? 0.5) * k })); if (!p.bed && !P.fixed) this.side(this.anim(1.4, () => { const q = p.g.position, dx = P.p.x - q.x, dz = P.p.z - q.z, d = Math.hypot(dx, dz) || 1; if (d < 1.2) { P.p.x += dx / d * 0.024; P.p.z += dz / d * 0.024; this.W.push(P.level(), P.p, 0.27, P.extra) } })); await this.wait(0.7); try { await fn() } finally { this.focus = null; this.ui.bars.classList.remove('on') } this.side(this.anim(0.8, (k) => { P.fov = (o.fov ?? 47) + (68 - (o.fov ?? 47)) * k; G.dof = (o.dof ?? 0.5) * (1 - k) })); if (!o.keep) p.look = lk; this.lock(false)
   }
   eyes_() { const g = this; return { get x() { return g.R.cam.position.x }, get y() { return g.R.cam.position.y }, get z() { return g.R.cam.position.z } } }
   /** 사람을 걸어가게 한다 */
   async stroll(p, x, z, sp = 1.05) {
     const a = p.g.position, Q = this.W.path(p.lv, a, { x, z }) ?? [a, { x, z }]; for (const q of Q.slice(1)) { const x0 = a.x, z0 = a.z, tot = Math.hypot(q.x - x0, q.z - z0); if (tot < 0.02) continue; const r = Math.atan2(q.x - x0, q.z - z0), t0 = this.t; let st = 0; p.v = sp; await this.until(() => { const k = Math.min(1, (this.t - t0) * sp / tot); a.x = x0 + (q.x - x0) * k; a.z = z0 + (q.z - z0) * k; p.g.rotation.y += wrap(r - p.g.rotation.y) * 0.13; for (const d of this.W.L[p.lv].doors) if (d.to < 0.5 && Math.hypot(d.cx - a.x, d.cz - a.z) < 1) this.door(d.id, true); const s = Math.floor((this.t - t0) * sp / 0.62); if (s !== st) { st = s; this.A.play('step3' + (s % 4), { at: { l: p.lv, x: a.x, y: 0, z: a.z }, vol: 0.35 }) } return k >= 1 }) } p.v = 0
   }
+  /** 몸을 어떤 곳으로 돌린다 */
+  aimAt(p, q, sec = 0.9) { return this.turn(p, Math.atan2(q.x - p.g.position.x, q.z - p.g.position.z) / D, sec) }
   async turn(p, rot, sec = 0.7) { const r0 = p.g.rotation.y, d = wrap(rot * D - r0); await this.anim(sec, (k) => { p.g.rotation.y = r0 + d * k }) }
   async sign(rows, text = '이상 없음', name = '윤재호') { this.A.preload(['pen']); return this.ask(() => this.ui.log(rows, text, name, (on) => (on ? this.A.hold('pen', 'pen', { vol: 0.35 }) : this.A.hold('pen', null, 0.05))), { sec: 7 }) }
   // ---------- 화면 ----------
@@ -101,7 +103,7 @@ export class Game {
   async bring(name, l, x, z, rot, y) { let p = this.people[name]; if (!p) p = this.people[name] = await this.guard(Person.load(this.R, this.W, name)); if (name === 'man' && !p.tor) p.tor = p.hold('torch'); p.at(l, x, z, rot, y); p.v = 0; p.on = true; p.lv = l; p.g.visible = true; p.bed = false; p.shut = 0; p.look = null; p.mood = {}; if (p.blob) p.blob.visible = true; return p }
   away(name) { const p = this.people[name]; if (p) { p.gone(); p.on = false } }
   /** 침대에 눕힌다. dir: 머리가 향하는 쪽 각도 */
-  async lie(name, room, o = {}) { const b = BED[room], p = await this.bring(name, b.l, b.x, b.z, 0, 0.66), k = 0.86 - p.height; p.g.position.x += b.hx * k; p.g.position.z += b.hz * k; p.g.rotation.set(-90 * D, b.rot * D, 0, 'YXZ'); p.g.position.y = b.l * this.W.M.H + (o.y ?? 0.665); p.base = o.base ?? LIE; p.bed = true; if (p.blob) p.blob.visible = false; p.lv = b.l; p.tick(0.5); p.apply(1); return p }
+  async lie(name, room, o = {}) { const b = BED[room], p = await this.bring(name, b.l, b.x, b.z, 0, 0.66), k = 0.86 - p.height; p.g.position.x += b.hx * k; p.g.position.z += b.hz * k; p.g.rotation.set(-90 * D, b.rot * D, 0, 'YXZ'); p.g.position.y = b.l * this.W.M.H + (o.y ?? (room === 'surgery' ? 0.87 : 0.665)); p.base = o.base ?? LIE; p.bed = true; if (p.blob) p.blob.visible = false; p.lv = b.l; p.tick(0.5); p.apply(1); return p }
   bringBed(n, r) { return this.lie(n, r) }
   think_her(t, o = {}) { return this.say('nurse', t, { at: this.her.pos(), vol: 0.75, ...o }) }
   /** 거울에만 비치는 내 몸 */
@@ -148,13 +150,15 @@ export class Game {
   grade0() { const q = this.R.grade; q.tint.set(0.96, 1, 1.03); q.lift.set(0, 0.0012, 0.002); q.sat = 0.86; q.grain = 1; q.vigK = 1; q.dof = 0; q.key = 1 }
   /** 낮. 비 오는 흐린 빛과 형광등. 기억은 조금 바랜 필름처럼 */
   day(k = 1, o = {}) {
-    const u = this.R.u, q = this.R.grade; this.daylight = true; this.sky = 0; u.uA.value.set(0, 0, 0); u.uD.value.set(0.9, 0.96, 1.02).multiplyScalar(0.8 * k); u.uDawn.value = 1; u.uOver.value = o.over ?? 1; u.uRain.value = o.rain ?? 1; u.uFog.value.set(0.12, 0.13, 0.135); u.uFogK.value = 0.009; u.uColB.value.set(1, 0.99, 0.93).multiplyScalar(0.72)
+    const u = this.R.u, q = this.R.grade; this.daylight = true; this.portrait = 1; this.sky = 0; u.uA.value.set(0, 0, 0); u.uD.value.set(0.9, 0.96, 1.02).multiplyScalar(0.8 * k); u.uDawn.value = 1; u.uOver.value = o.over ?? 1; u.uRain.value = o.rain ?? 1; u.uFog.value.set(0.12, 0.13, 0.135); u.uFogK.value = 0.009; u.uColB.value.set(1, 0.99, 0.93).multiplyScalar(0.72)
     q.tint.set(1.035, 1.0, 0.95); q.lift.set(0.0035, 0.003, 0.0028); q.sat = 0.9; q.grain = 0.7; q.vigK = 0.62; q.key = 2; for (const r of ['c3', 'station', 'day', 'c1', 'lobby', 'c2']) this.W.light(r, 0.5, 0)
   }
   /** 살아 있는 호흡기: 밤마다 하나씩 준다 */
   vents() { const A = this.A, w = (A.vents = {}); const six = this.night >= 6 || this.flags.six ? 'surgery' : '306', last = this.night > 6 && !this.isDay; if (this.chap?.end) return; Object.entries({ 301: 4.1, 302: 3.7, 303: 4.6, 304: 5.0, 305: 4.4, 306: 3.2, 307: 3.45 }).forEach(([id, p], i) => { if (last && id === '307') return; const b = BED[id === '306' ? six : id]; w[id] = { on: !!this.K.on[id], p, t: p * ((i * 0.37) % 1), at: { l: b.l, x: b.x + b.hx * 1.0, y: 1, z: b.z + b.hz * 1.0 } } }) }
   doors_() { for (const d of Object.values(this.W.doors)) { const t = { l: d.l, x: d.cx, z: d.cz, y: d.l * this.W.M.H + 1.05, r: 1.9, pri: -0.25, cone: 0.72, hold: 0, door: d, get label() { return d.to ? '문을 닫는다' : '문을 연다' } }; t.go = () => { const at = { l: d.l, x: d.cx, y: 1.1, z: d.cz }; if (d.locked) { this.A.play('rattle', { at, vol: 0.7 }); if (d.tried) { d.tried(); return } if (typeof d.locked === 'string') { this.ui.subtitle(d.locked, '', true); clearTimeout(this.lk); const s = d.locked; this.lk = setTimeout(() => { if (this.ui.sub.textContent === s) this.ui.subtitle('') }, 1900) } return } this.door(d.id, !d.to); this.her.hear(d.cx, d.cz, d.l, 5) }; this.P.targets.push(t) } }
   put(kind, l, x, y, z, rot = 0, id) { const m = this.W.add(kind, l, x, y, z, rot, id); this.temps.push(m); if (id) this.W.spots[id] ??= { l, x, y, z, rot }; return m }
+  /** 이준이의 크레용 그림 */
+  picture(l, x, y, z, rot, w = 0.42) { return this.W.sign(l, this.W.T.draw, x, y, z, rot, w, w * 0.72, { tilt: 0 }) }
   sign_(name, l, x, y, z, rot, w, tilt = 0) { const [u, v, a, b, as] = this.W.M.decals.uv[name], t = this.W.T.dec.clone(); t.repeat.set(a, b); t.offset.set(u, 1 - v - b); t.needsUpdate = true; const g = this.W.sign(l, t, x, y, z, rot, w, w * as, { tilt }); const p = g.geometry.attributes.uv; for (let i = 0; i < p.count; i++) p.setXY(i, u + p.getX(i) * a, 1 - v - b + p.getY(i) * b); this.signs.push(g); return g }
   spotAt(id, l, x, y, z) { this.W.spots[id] = { l, x, y, z, rot: 0 }; return id }
   // ---------- 매 순간 ----------

@@ -6,7 +6,7 @@
 html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;overscroll-behavior:none;font-family:Gothic,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-user-select:none;user-select:none;word-break:keep-all}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}button:focus-visible{outline:1px solid var(--sage);outline-offset:4px}
 #view{position:fixed;inset:0;touch-action:none;outline:0}#view canvas{width:100%;height:100%;display:block}
-#hud{position:fixed;inset:0;pointer-events:none;transition:opacity .5s}#hud.off{opacity:0}
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity .5s}#hud.off{opacity:0}
 #dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff;opacity:.28;transition:opacity .2s,transform .2s}#dot.hot{opacity:.9;transform:scale(1.9)}
 #act{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:calc(15px*var(--k));text-shadow:0 1px 2px #000;background:#0009;padding:.35em .8em;border-radius:99px;opacity:0;transition:opacity .15s;white-space:nowrap;display:flex;gap:.55em;align-items:center}#act.on{opacity:1}
 #act kbd{font:600 11px Gothic;border:1px solid #fff8;border-radius:3px;padding:2px 6px;line-height:1.2}.touch #act kbd{display:none}
@@ -66,3 +66,5 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #book .who { display: grid; grid-template-columns: 3em 1fr auto; gap: 12px; align-items: baseline; padding: 9px 2px; border-bottom: 1px solid #ffffff12; font: 18px/1.4 Myeongjo, serif } #book .who b { font: 13px Gothic; color: var(--sage) } #book .who small { display: block; font: 12.5px/1.6 Gothic; color: var(--dim) } #book .who i { font: 12.5px Gothic; color: #d8b98a } #book .who.off { opacity: .5 } #book .who.off i { color: var(--dim) }
 .ends { display: grid; gap: 2px; margin: 0 0 18px; max-width: 420px } .ends div { display: flex; gap: 14px; align-items: baseline; font: 19px/1.9 Myeongjo, serif; color: #6d706a } .ends small { font: 12px Gothic; width: 3.6em; color: var(--dim) } .ends .on { color: var(--ink) }
 .fact { font: 15.5px/1.9 Myeongjo, serif; color: #c9c6bc; max-width: 36em; margin: 0 0 20px } .fact b { display: block; font: 13px/2 Gothic; color: var(--sage); letter-spacing: .06em }
+
+.sheet.draw{padding:0;background:none;box-shadow:none;max-width:min(92vw,122vh)}.sheet.draw img{display:block;width:min(92vw,112vh,760px);height:auto;transform:rotate(-1.2deg);box-shadow:0 24px 80px #000c}

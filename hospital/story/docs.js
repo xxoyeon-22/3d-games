@@ -54,6 +54,7 @@ export const DOCS = {
 
 보호자 설명   아버지와 면담함. 고개를 끄덕이셨으나
              듣고 계셨는지는 모르겠음.` },
+  drawing: { n: 4, chap: 'D4', title: '이준이의 그림', kind: 'draw', text: '<img src="draw.webp" alt="크레용으로 그린 까만 사람. 노란 손전등을 들었고, 한쪽 신발 끈만 빨갛다.">' },
   porridge: { n: 3, title: '그릇 밑의 쪽지', kind: 'pen', text: (K) => `기사님, 꼭 드세요.
 드셔야 버텨요.
 
