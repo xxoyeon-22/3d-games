@@ -11,6 +11,8 @@ export class UI {
   show(on) { this.hud.classList.toggle('off', !on) }
   subtitle(text, who, quiet) { if (!text) { this.sub.classList.remove('on'); return } this.sub.innerHTML = (who ? `<b>${who}</b>` : '') + (quiet ? `<i>${text}</i>` : text); this.sub.classList.add('on') }
   goal(t, small = '할 일') { clearTimeout(this.gt); if (!t) { this.goalE.classList.remove('on'); return } this.goalE.innerHTML = `<small>${small}</small>${t}`; this.goalE.classList.add('on'); this.gt = setTimeout(() => this.goalE.classList.remove('on'), 9000) }
+  /** 숨의 박자를 보여 주는 고리 */
+  beat(k, on) { this.beatE ??= (() => { const e = h('div', { id: 'beat', html: '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle cx="60" cy="60" r="52"/></svg>' }); document.body.append(e); return e })(); this.beatE.classList.toggle('on', !!on); this.beatE.classList.toggle('hot', k > 0.72); this.beatE.querySelectorAll('circle')[1].style.strokeDashoffset = 327 * (1 - k) }
   toast(t) { this.toastE.textContent = t; this.toastE.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.toastE.classList.remove('on'), 3200) }
   hot(label, k) { const on = !!label; if (on !== this._h || label !== this._l) { this._h = on; this._l = label; this.dot.classList.toggle('hot', on); this.act.classList.toggle('on', on); this.pA.classList.toggle('hot', on); if (on) this.act.innerHTML = `<kbd>E</kbd>${label}` } this.ringE.classList.toggle('on', k > 0); this.ring.style.strokeDashoffset = 151 * (1 - k) }
   /** 서류 한 장. 닫을 때까지 기다린다 */
@@ -22,11 +24,17 @@ export class UI {
   jamo(code, rows, seq, compose) {
     return this.modal(this.panel, (done) => { let i = 0; const out = h('div', { class: 'out' }, ''); this.solve = () => done(true); const g = h('div', { class: 'jamo' }, h('span'), ...[1, 2, 3, 4, 5, 6, 7].map((k) => h('span', {}, String(k)))); rows.forEach(([n, cs], r) => { g.append(h('span', {}, n)); [...cs].forEach((c, k) => g.append(h('button', { onclick: () => { if (seq[i] === c) { i++; out.textContent = compose(seq.slice(0, i)); this.onTick?.(); if (i === seq.length) setTimeout(() => done(true), 1100) } else { i = 0; out.textContent = ''; this.onTick?.(1) } } }, c))) }); return h('div', { class: 'box' }, h('div', { class: 'code' }, code), out, g, h('button', { class: 'close', onclick: () => done(false) }, '물러난다')) })
   }
-  pick(text, opts) { return this.modal(this.panel, (done) => { this.panel.dataset.keep = 1; this.solve = (i = 0) => done(i); return h('div', { class: 'box' }, text ? h('p', {}, text) : null, h('div', { class: 'pick' }, ...opts.map((o, i) => h('button', { onclick: () => done(i) }, o)))) }).finally(() => { delete this.panel.dataset.keep }) }
+  /** 고르기. low면 화면 아래에 자막처럼 뜨고 숫자 키로도 고른다 */
+  pick(text, opts, low) {
+    return this.modal(this.panel, (done) => {
+      this.panel.dataset.keep = 1; this.panel.classList.toggle('low', !!low); this.solve = (i = 0) => done(i); const t0 = performance.now(), ok = (i) => { if (performance.now() - t0 > 350) { this.onTick?.(); done(i) } }; this.nk = (e) => { const i = +e.key - 1; if (i >= 0 && i < opts.length) { e.preventDefault(); e.stopPropagation(); ok(i) } }; addEventListener('keydown', this.nk, true)
+      return h('div', { class: 'box' }, text ? h('p', {}, text) : null, h('div', { class: 'pick' }, ...opts.map((o, i) => h('button', { onclick: () => ok(i) }, low ? h('kbd', {}, String(i + 1)) : null, o))))
+    }).finally(() => { delete this.panel.dataset.keep; removeEventListener('keydown', this.nk, true); setTimeout(() => this.cur || this.panel.classList.remove('low'), 460) })
+  }
   /** 근무 일지에 서명한다. 누르고 있는 동안 글씨가 써진다 */
   log(rows, text, name, pen, label = '서명') {
-    return this.modal(this.panel, (done) => { this.panel.dataset.keep = 1; let k = 0, on = false, last = 0, fin = false; const w = h('b', { class: 'w' }, text), s = h('b', { class: 'w' }, name), R = (d, t, c, n) => h('div', { class: 'r' }, h('span', {}, d), h('span', {}, t), c, n); const cur = rows[rows.length - 1], btn = h('button', { class: 'close' }, `누르고 있기 · ${label}`)
+    return this.modal(this.panel, (done) => { this.panel.dataset.keep = 1; let k = 0, on = false, last = 0, fin = false; const w = h('b', { class: 'w' }, text), s = h('b', { class: 'w' }, name), foot = this.logFoot ? h('p', { class: 'fuel', html: this.logFoot }) : null, R = (d, t, c, n) => h('div', { class: 'r' }, h('span', {}, d), h('span', {}, t), c, n); const cur = rows[rows.length - 1], btn = h('button', { class: 'close' }, `누르고 있기 · ${label}`)
       const step = (t) => { if (!on || fin) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; k += dt / 2.6; w.style.clipPath = `inset(-10px ${Math.max(0, 100 - k * 150)}% -10px 0)`; s.style.clipPath = `inset(-10px ${Math.max(0, 300 - k * 300)}% -10px 0)`; if (k >= 1) { fin = true; pen?.(false); setTimeout(() => done(true), 900) } else requestAnimationFrame(step) }, down = (e) => { e?.preventDefault?.(); if (on || fin) return; on = true; last = performance.now(); pen?.(true); requestAnimationFrame(step) }, up = () => { on = false; pen?.(false) }; btn.onpointerdown = down; addEventListener('pointerup', up); addEventListener('keydown', (e) => e.code === 'KeyE' && !e.repeat && this.panel.contains(btn) && down(e)); addEventListener('keyup', (e) => e.code === 'KeyE' && up()); this.solve = () => done(true)
-      return h('div', { class: 'box' }, h('div', { class: 'log' }, h('h3', {}, '야간 근무 일지'), ...rows.slice(0, -1).map((r) => R(r[0], r[1], h('b', {}, r[2]), h('b', {}, r[3]))), R(cur[0], cur[1], h('span', {}, w), h('span', {}, s))), btn) }).finally(() => { delete this.panel.dataset.keep })
+      return h('div', { class: 'box' }, h('div', { class: 'log' }, h('h3', {}, '야간 근무 일지'), ...rows.slice(0, -1).map((r) => R(r[0], r[1], h('b', {}, r[2]), h('b', {}, r[3]))), R(cur[0], cur[1], h('span', {}, w), h('span', {}, s)), foot), btn) }).finally(() => { delete this.panel.dataset.keep })
   }
 }

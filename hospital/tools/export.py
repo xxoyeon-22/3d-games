@@ -41,8 +41,11 @@ def main():
             z = np.load(fn); st.append(S); lm = z['lm'].astype(float); size = lm.shape[0]; print(l, S, size, 'max', round(float(np.percentile(lm, 99.9)), 2), 'med', round(float(np.median(lm)), 4)); im = Image.fromarray(enc(smooth(lm, l, size), SC[S])); im.save(f'{OUT}/lm{l}{S}.webp', quality=96, method=6)
             arr['v' + S] = np.c_[enc(z['vl'].astype(float), SC[S]), np.zeros(len(pv), 'u1')]; arr['b' + S] = enc(z['pl'].astype(float), SC[S]); arr['bp'] = z['pr']
         man['states'].append(st); pack(f'L{l}', dict(ap=[o, s], pp=[o2, s2], groups=groups, rooms=rg), arr)
+    kit(); json.dump(man, open(f'{OUT}/map.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    print(sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if os.path.isfile(f'{OUT}/{f}')) // 1024, 'KB')
+def kit():
     ks, arr = {}, {}
     for i, (k, m) in enumerate(Y.kits().items()): v, n, c, a, f = m.get(); arr |= {f'v{i}': v.astype('f4'), f'n{i}': Y.qn(n), f'c{i}': np.c_[c, np.zeros(len(c), 'u1')], f'a{i}': a, f'i{i}': f.astype('u4').ravel()}; ks[k] = i
-    pack('kit', dict(kit=ks), arr); json.dump(man, open(f'{OUT}/map.json', 'w'), ensure_ascii=False, separators=(',', ':'))
-    print(sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if os.path.isfile(f'{OUT}/{f}')) // 1024, 'KB')
-main()
+    pack('kit', dict(kit=ks), arr); print('kit', len(ks))
+if sys.argv[1] == '--kit': kit()  # 움직이는 물건만 다시
+else: main()

@@ -68,7 +68,7 @@ export class World {
   mesh(kind, tint) { const m = new THREE.Mesh(this.K[kind], this.dynMat); m.userData.amb = Array.from({ length: 6 }, () => new V3()); m.userData.tint = tint ?? new THREE.Vector4(1, 1, 1, 1); m.onBeforeRender = (r, s, c, g, mat) => { if (mat !== this.dynMat) return; mat.uniforms.uAmb.value = m.userData.amb; mat.uniforms.uTint.value = m.userData.tint; mat.uniformsNeedUpdate = true }; return m }
   relight(m, l) { const p = m.getWorldPosition(new V3()); m.userData.pc = this.probe(l, p.x, p.y, p.z); m.userData.l = l }
   /** 물건을 층에 놓는다 */
-  add(kind, l, x, y, z, rot = 0, id) { const m = this.mesh(kind); m.position.set(x, l * this.M.H + y, z); m.rotation.y = rot * Math.PI / 180; this.L[l].G.add(m); this.L[l].dyn.push(m); m.updateMatrixWorld(true); this.relight(m, l); if (id) this.items[id] = m; m.userData.id = id; return m }
+  add(kind, l, x, y, z, rot = 0, id) { const m = this.mesh(kind); m.position.set(x, l * this.M.H + y, z); m.rotation.y = rot * Math.PI / 180; this.L[l].G.add(m); this.L[l].dyn.push(m); m.updateMatrixWorld(true); this.relight(m, l); if (id) this.items[id] = m; m.userData.id = id; m.userData.kind = kind; return m }
   remove(m) { if (typeof m === 'string') { const q = this.items[m]; delete this.items[m]; m = q } if (!m) return; m.removeFromParent(); for (const L of this.L) L.dyn = L.dyn.filter((q) => q !== m) }
   makeDyn() { this.spots = {}; this.M.dyn.forEach((list, l) => { for (const d of list) { this.spots[d.id] = { l, x: d.x, y: d.y, z: d.z, rot: d.rot }; if (d.kind !== 'spot') this.add(d.kind, l, d.x, d.y, d.z, d.rot, d.id) } }) }
   makeDoors() {

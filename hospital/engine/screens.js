@@ -1,7 +1,7 @@
 // 병실 모니터와 인공호흡기 화면, 간호사실 중앙 감시 화면
 import { THREE } from './render.js'
 const F = '600 %px "Consolas","Menlo","Roboto Mono",monospace', f = (n) => F.replace('%', n)
-const HR = { 301: 64, 302: 58, 303: 71, 304: 77, 305: 52, 306: 92, 307: 0 }
+const HR = { 301: 64, 302: 58, 303: 71, 304: 77, 305: 52, 306: 92, 307: 88 }
 const vert = 'varying vec2 u; varying float D; uniform float uDecay; void main() { u = uv; vec4 p = modelViewMatrix * vec4(position, 1.); D = -p.z; gl_Position = projectionMatrix * p; if (uDecay > .66) gl_Position = vec4(0., 0., -9., 1.); }'
 // st: 1 살아 있음, 2 기계만 움직임, 0 멈춤
 const frag = /* glsl */`varying vec2 u; varying float D; uniform sampler2D map; uniform float uTime, st, hr, vent, seed;
@@ -40,8 +40,8 @@ export class Screens {
   }
   /** 병상의 상태. 307은 처음부터 기계만 움직인다 */
   state(id, l) {
-    const g = this.g, past = g.past; if (id === 306 && l === 3 && (g.night === 7 || (g.night === 6 && g.beat > 0))) return 0; if (past && past !== true) return String(past) === String(id) || (past === 'surgery' && id === 306) ? 1 : 0
-    if (g.night === 7) return id === 307 ? (g.ventOff ? 0 : 2) : id === 306 ? (g.flags.six ? 0 : 1) : 0; if (g.night === 6 && id === 306) return g.flags.six ? 0 : 1; return g.A.vents[id]?.on ? (id === 307 ? 2 : 1) : 0
+    const g = this.g, past = g.past, on = !!g.K.on[id]; if (id === 306 && l === 3 && (g.night === 7 || (g.night === 6 && g.beat > 0 && !g.isDay))) return 0; if (past && past !== true) return String(past) === String(id) || (past === 'surgery' && id === 306) ? 1 : 0
+    if (g.chap?.end) return 0; if (g.isDay) return id === 307 ? (!g.night ? 1 : g.night > 4 ? 2 : 3) : on ? 1 : 0; if (id === 307) return g.ventOff ? 0 : 2; if (g.night >= 6) return on ? 1 : 0; return g.A.vents[id]?.on ? 1 : 0
   }
   tick(dt) {
     const g = this.g, lv = g.P.level(); if (Math.abs(lv - 3) > 1) return; for (const s of this.s) { if (s.l !== lv) continue; const st = this.state(s.id, s.l); if (st !== s.st) { s.st = st; s.m.uniforms.st.value = st; s.m.uniforms.map.value = this.tx[`${s.id}${st}${s.v}`] ??= face(s.id, st, s.v) } }
@@ -50,7 +50,7 @@ export class Screens {
   central() {
     const g = this.g, x = this.cc.getContext('2d'), t = g.t, bad = g.decay > 0.66, bl = Math.floor(t * 1.7) % 2, T = (s, px, py, n, col, al = 'left') => { x.font = f(n); x.textAlign = al; x.fillStyle = col; x.fillText(s, px, py) }; x.globalAlpha = 1; x.fillStyle = '#020807'; x.fillRect(0, 0, 384, 288)
     if (bad) { x.globalAlpha = 0.7 + 0.3 * Math.sin(t * 31) * Math.sin(t * 7); if (bl || !g.flags.alarm) T('7', 192, 178, 170, g.flags.alarm ? '#ff5a3c' : '#4fbf7a', 'center'); T('03:17', 192, 252, 40, '#3f9a66', 'center'); x.globalAlpha = 0.5; x.fillStyle = '#0e2a1c'; for (let i = 0; i < 6; i++) x.fillRect(0, ((t * 37 + i * 61) % 288) | 0, 384, 2) } else {
-      T('3F CENTRAL', 8, 22, 18, '#7d9c8e'); T('03:17', 376, 22, 18, '#d8b24a', 'right'); [301, 302, 303, 304, 305, 306, 307].forEach((id, i) => { const y = 42 + i * 34, st = this.state(id, 2), a = st === 1, col = a ? '#3dff8c' : st ? '#ffcf45' : '#6d3a30'; T(id, 8, y + 20, 17, '#8fa39a'); T(a ? HR[id] : '0', 376, y + 21, 22, a ? '#3dff8c' : bl || st !== 2 ? '#ff5a3c' : '#40140e', 'right'); x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); const h = (t * 46 + i * 33) % 262; for (let k = 0; k <= 262; k += 2) { if (Math.abs(k - h) < 6) { x.moveTo(56 + k + 2, y + 16); continue } const q = ((k + (k > h ? 60 : 0)) * HR[id] / 60 / 46) % 1, v = a ? Math.exp(-(((q - 0.3) / 0.025) ** 2)) * 15 + Math.exp(-(((q - 0.55) / 0.06) ** 2)) * 4 : 0; k ? x.lineTo(56 + k, y + 16 - v) : x.moveTo(56 + k, y + 16 - v) } x.stroke() })
+      T('3F CENTRAL', 8, 22, 18, '#7d9c8e'); T(g.isDay ? '14:10' : '03:17', 376, 22, 18, '#d8b24a', 'right'); [301, 302, 303, 304, 305, 306, 307].forEach((id, i) => { const y = 42 + i * 34, st = this.state(id, 2), a = st === 1, col = a ? '#3dff8c' : st ? '#ffcf45' : '#6d3a30'; T(id, 8, y + 20, 17, '#8fa39a'); T(a ? HR[id] : st === 3 ? '전극 확인' : '0', 376, y + 21, st === 3 ? 13 : 22, a ? '#3dff8c' : st === 3 ? '#b09a4a' : bl || st !== 2 ? '#ff5a3c' : '#40140e', 'right'); x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); const h = (t * 46 + i * 33) % 262; for (let k = 0; k <= 262; k += 2) { if (Math.abs(k - h) < 6) { x.moveTo(56 + k + 2, y + 16); continue } const q = ((k + (k > h ? 60 : 0)) * HR[id] / 60 / 46) % 1, v = a ? Math.exp(-(((q - 0.3) / 0.025) ** 2)) * 15 + Math.exp(-(((q - 0.55) / 0.06) ** 2)) * 4 : 0; k ? x.lineTo(56 + k, y + 16 - v) : x.moveTo(56 + k, y + 16 - v) } x.stroke() })
     }
     x.globalAlpha = 0.16; x.fillStyle = '#000'; for (let y = 0; y < 288; y += 3) x.fillRect(0, y, 384, 1); x.globalAlpha = 1; this.ct.needsUpdate = true
   }

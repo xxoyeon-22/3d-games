@@ -242,7 +242,7 @@ def data():
     out = []
     for l in range(4): out.append((arch_mesh(l), LV[l].st.get(), np.concatenate(LV[l].ext)))
     return out
-KITS = dict(lever=K.lever, handset=K.handset, wheelchair=K.wheelchair, candle=K.candle, torch=K.torch, gift=K.gift, globe=K.globe, tape=K.tape, bowl=K.bowl, mdoor=K.mdoor, mtray=K.mtray, valve=K.valve, book=K.book, chair=K.chair, sheetbody=K.sheetbody, pole=K.pole, blanket=K.blanket, scarf=K.scarf, cup=K.cup, bear=K.bear, box=lambda: K.box_(.24, .1, .14, 0x4a5358), lock=K.lock)
+KITS = dict(lever=K.lever, handset=K.handset, wheelchair=K.wheelchair, candle=K.candle, torch=K.torch, gift=K.gift, globe=K.globe, tape=K.tape, bowl=K.bowl, mdoor=K.mdoor, mtray=K.mtray, valve=K.valve, book=K.book, chair=K.chair, sheetbody=K.sheetbody, pole=K.pole, blanket=K.blanket, scarf=K.scarf, cup=K.cup, bear=K.bear, box=lambda: K.box_(.24, .1, .14, 0x4a5358), lock=K.lock, jerry=K.jerry, ambu=K.ambu, boat=K.boat, yarn=K.yarn, linebag=K.linebag, shoes=K.shoes, bunch=K.bunch, nightstand=K.nightstand, cable=lambda: K.pole(), frame=K.frame, stool=K.stool, radio=lambda: K.radio(1), toolbox=K.toolbox, tank=K.tank)
 def kits():
     o = {k: f() for k, f in KITS.items()}
     for d in DOORS: o.setdefault(f"door_{d['kind']}_{d['w']}", leaf(d['w'], d['h'], d['kind']))
